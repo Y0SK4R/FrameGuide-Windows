@@ -1,4 +1,5 @@
 1 ICON "FrameGuide.ico"
+1 24 "app.manifest"
 
 1 VERSIONINFO
  FILEVERSION VERSION_NUMBERS

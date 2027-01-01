@@ -19,6 +19,7 @@ use windows_sys::Win32::{
 };
 
 const TRAY: u32 = WM_APP + 1;
+const OPEN_PANEL: u32 = WM_APP + 2;
 // Win32 MAKEINTRESOURCEW for the icon group in app.rc.
 const APP_ICON: *const u16 = std::ptr::without_provenance(1);
 const KEY: u32 = 0x010101;
@@ -286,6 +287,7 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
             }
         }
         WM_DISPLAYCHANGE => action(hwnd, 0),
+        OPEN_PANEL => panel::show(hwnd),
         msg if msg != 0 && msg == STATE.get().taskbar_created => {
             let mut s = STATE.get();
             if !s.tray_off {
@@ -303,6 +305,32 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
     }
     0
 }
+fn error_text(stage: &str, code: u32) -> String {
+    let reason = std::io::Error::from_raw_os_error(code as i32);
+    format!(
+        "FrameGuide {} could not {stage}.\n\nWindows error {code} — {reason}\n\nIf this keeps happening, report the step and error number with your Windows version.",
+        env!("CARGO_PKG_VERSION")
+    )
+}
+unsafe fn startup_error(stage: &str) -> ! {
+    let code = GetLastError();
+    MessageBoxW(
+        null_mut(),
+        wide(&error_text(stage, code)).as_ptr(),
+        wide("FrameGuide startup problem").as_ptr(),
+        MB_ICONERROR,
+    );
+    std::process::exit(1)
+}
+#[test]
+fn startup_message_reports_stage_and_code() {
+    let msg = error_text("create the overlay", 5);
+    assert!(
+        msg.contains("create the overlay")
+            && msg.contains("Windows error 5")
+            && msg.contains(env!("CARGO_PKG_VERSION"))
+    );
+}
 fn main() {
     // All window handles and callbacks stay on the UI thread.
     unsafe {
@@ -310,7 +338,13 @@ fn main() {
         let name = wide("FrameGuide.Overlay.v1");
         let old = FindWindowW(name.as_ptr(), null());
         if !old.is_null() {
-            PostMessageW(old, TRAY, 0, WM_LBUTTONUP as isize);
+            // Older releases only support the tray click message.
+            let panel = FindWindowW(wide("FrameGuide.Panel").as_ptr(), null());
+            if !panel.is_null() && IsWindowVisible(panel) != 0 && IsIconic(panel) == 0 {
+                SetForegroundWindow(panel);
+            } else if PostMessageW(old, TRAY, 0, WM_LBUTTONUP as isize) == 0 {
+                startup_error("contact the running app");
+            }
             return;
         }
         let wc = WNDCLASSW {
@@ -320,7 +354,9 @@ fn main() {
             lpfnWndProc: Some(proc),
             ..Default::default()
         };
-        RegisterClassW(&wc);
+        if RegisterClassW(&wc) == 0 {
+            startup_error("register the overlay");
+        }
         let (w, h) = size();
         let hwnd = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
@@ -336,18 +372,13 @@ fn main() {
             wc.hInstance,
             null(),
         );
+        if hwnd.is_null() {
+            startup_error("create the overlay");
+        }
         let (style, grid, tray_off) = Style::load();
         let (ratio, zoom) = panel::startup();
-        if hwnd.is_null()
-            || SetLayeredWindowAttributes(hwnd, KEY, style.alpha(), LWA_COLORKEY | LWA_ALPHA) == 0
-        {
-            MessageBoxW(
-                null_mut(),
-                wide("Could not start the overlay.").as_ptr(),
-                wide("FrameGuide").as_ptr(),
-                MB_ICONERROR,
-            );
-            return;
+        if SetLayeredWindowAttributes(hwnd, KEY, style.alpha(), LWA_COLORKEY | LWA_ALPHA) == 0 {
+            startup_error("set overlay transparency");
         }
         let s = State {
             tray_off,
@@ -366,9 +397,16 @@ fn main() {
         keys::load(hwnd);
         STATE.set(s);
         action(hwnd, 0);
-        PostMessageW(hwnd, TRAY, 0, WM_LBUTTONUP as isize);
+        if PostMessageW(hwnd, OPEN_PANEL, 0, 0) == 0 {
+            startup_error("open the control panel");
+        }
         let mut msg = MSG::default();
-        while GetMessageW(&mut msg, null_mut(), 0, 0) > 0 {
+        loop {
+            match GetMessageW(&mut msg, null_mut(), 0, 0) {
+                0 => break,
+                -1 => startup_error("read Windows messages"),
+                _ => {}
+            }
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

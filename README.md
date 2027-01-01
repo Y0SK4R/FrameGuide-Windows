@@ -2,15 +2,20 @@
 
 FrameGuide draws click-through guides over your primary Windows display. Record in **16:9** while keeping the action inside a **9:16** frame for Shorts, Reels or TikTok. Crop the footage later in your editor.
 
-[![Download FrameGuide for Windows x64](docs/download.svg)](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe)
+## Download for Windows 11 x64
 
-Windows 11 x64 · No installation required · [Release notes and checksum](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest)
+| Download | Which one should I choose? |
+| --- | --- |
+| **[Installer](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide-Setup.exe)** | **Recommended for everyday use.** Run setup once, then open FrameGuide from Start. Remove it from Settings → Apps → Installed apps. |
+| **[Portable EXE](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe)** | **No installation.** Keep the file in a folder you control and double-click it whenever you want to use it. |
 
-> **Windows warning** — FrameGuide is unsigned, so Microsoft Defender SmartScreen may show “Windows protected your PC” when you first open it. Only run the file if you trust the source and its SHA-256 checksum matches the one in the release notes.
+Choose one. Both run the same app and save settings on this PC. Quit any older version first.
+
+> **Windows warning** — Both files are unsigned. Windows may show “Windows protected your PC” or block the app. Check the [release checksums](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest) and Windows Security → Protection history. If blocked, leave protections on and ask the device administrator to review it.
 
 ## Your first shot
 
-1. Open **FrameGuide.exe**. Try a format, guide and zoom in the walkthrough. Select **Use this frame** to save your setup, or **Skip** to go straight to the controls.
+1. Open **FrameGuide**. Try a format, guide and zoom in the walkthrough. Select **Use this frame** to save your setup, or **Skip** to go straight to the controls.
 2. Adjust the outline color, thickness and opacity. Click **Done** to minimize the panel. Use **?** to replay the walkthrough.
 3. Record as usual. Keep your subject inside the outline, then crop to match it in your editor.
 

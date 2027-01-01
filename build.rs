@@ -2,6 +2,8 @@ use std::{env, path::PathBuf, process::Command};
 fn main() {
     println!("cargo:rerun-if-changed=windows/FrameGuide.ico");
     println!("cargo:rerun-if-changed=windows/app.rc");
+    println!("cargo:rerun-if-changed=windows/app.manifest");
+    println!("cargo:rustc-link-arg=/MANIFEST:NO");
     let version = env!("CARGO_PKG_VERSION");
     let out = PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("app.res");
     let sdk = PathBuf::from(env::var_os("ProgramFiles(x86)").unwrap_or_default())

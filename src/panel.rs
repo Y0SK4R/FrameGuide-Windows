@@ -570,6 +570,14 @@ unsafe fn resize(win: HWND) {
     );
 }
 pub unsafe fn menu(overlay: HWND) {
+    let win = UI.get().window;
+    if !win.is_null() && IsWindowVisible(win) != 0 && IsIconic(win) == 0 {
+        close(win);
+    } else {
+        show(overlay);
+    }
+}
+pub unsafe fn show(overlay: HWND) {
     let mut win = UI.get().window;
     if win.is_null() {
         let name = wide("FrameGuide.Panel");
@@ -582,7 +590,9 @@ pub unsafe fn menu(overlay: HWND) {
             style: CS_DROPSHADOW,
             ..Default::default()
         };
-        RegisterClassW(&wc);
+        if RegisterClassW(&wc) == 0 {
+            startup_error("register the control panel");
+        }
         win = CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_APPWINDOW,
             name.as_ptr(),
@@ -598,7 +608,7 @@ pub unsafe fn menu(overlay: HWND) {
             null(),
         );
         if win.is_null() {
-            return;
+            startup_error("create the control panel");
         }
         UI.set(Panel {
             window: win,
@@ -614,10 +624,7 @@ pub unsafe fn menu(overlay: HWND) {
     }
     if IsIconic(win) != 0 {
         ShowWindow(win, SW_RESTORE);
-    } else if IsWindowVisible(win) != 0 {
-        close(win);
-        return;
-    } else {
+    } else if IsWindowVisible(win) == 0 {
         resize(win);
         ShowWindow(win, SW_SHOW);
     }
