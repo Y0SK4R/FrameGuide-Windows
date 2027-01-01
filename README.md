@@ -4,10 +4,10 @@ FrameGuide draws click-through guides over your primary Windows display. Record 
 
 ## Download for Windows 11 x64
 
-| Download | Which one should I choose? |
-| --- | --- |
-| **[Installer](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide-Setup.exe)** | **Recommended for everyday use.** Run setup once, then open FrameGuide from Start. Remove it from Settings → Apps → Installed apps. |
-| **[Portable EXE](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe)** | **No installation.** Keep the file in a folder you control and double-click it whenever you want to use it. |
+<p align="center">
+  <a href="https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide-Setup.exe"><img src="docs/download-installer.svg" width="348" alt="Download Installer — Install once and open from Start"></a>
+  <a href="https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe"><img src="docs/download-portable.svg" width="348" alt="Download Portable EXE — Run directly without setup"></a>
+</p>
 
 Choose one. Both run the same app and save settings on this PC. Quit any older version first.
 
