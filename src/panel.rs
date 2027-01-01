@@ -1,17 +1,23 @@
 use super::*;
+#[cfg(test)]
+mod live;
+mod motion;
+mod tour;
+pub(crate) use tour::startup;
 const W: i32 = 380;
 const H: i32 = 600;
-const BG: u32 = 0x211e1d;
-const TILE: u32 = 0x363231;
+const BG: u32 = 0x1c1918;
+const TILE: u32 = 0x393431;
 const TEXT: u32 = 0xfaf8f7;
 const SOFT: u32 = 0xc6bdb9;
-const BLUE: u32 = 0xe37309;
+const BLUE: u32 = 0xe36c04;
 const TINT: u32 = 0xffb65f;
 const TRACK: i32 = 164;
 const START: i32 = 122;
 const SLIDERS: [i32; 3] = [378, 418, 458];
 #[derive(Clone, Copy, Default)]
 struct Panel {
+    tour: tour::Tour,
     shortcuts: bool,
     window: HWND,
     overlay: HWND,
@@ -23,6 +29,9 @@ thread_local! {static UI:Cell<Panel>=Cell::default();}
 #[derive(Clone, Copy)]
 struct Area(usize, i32, i32, i32, i32);
 fn areas() -> Vec<Area> {
+    if UI.get().tour.step > 0 {
+        return tour::controls(UI.get().tour.step);
+    }
     if UI.get().shortcuts {
         let mut list: Vec<_> = (0..12)
             .map(|i| Area(50 + i, 18, 76 + 36 * i as i32, 344, 32))
@@ -30,7 +39,11 @@ fn areas() -> Vec<Area> {
         list.extend([Area(105, 18, 545, 154, 38), Area(106, 256, 545, 106, 38)]);
         return list;
     }
-    let mut v = vec![Area(1, 254, 17, 64, 32), Area(101, 326, 17, 34, 32)];
+    let mut v = vec![
+        Area(tour::HELP, 215, 17, 32, 32),
+        Area(1, 254, 17, 64, 32),
+        Area(101, 326, 17, 34, 32),
+    ];
     for i in 0..6 {
         v.push(Area(20 + i, 20 + i as i32 * 58, 99, 50, 34));
     }
@@ -124,6 +137,15 @@ impl Canvas {
         let label = |x, y, w, t: &str| self.text(Area(0, x, y, w, 22), t, 14, 600, TEXT, DT_LEFT);
         let note = |y, t: &str| self.text(Area(0, 120, y, 240, 22), t, 13, 400, SOFT, DT_RIGHT);
         fill(0, 0, W, H, 0, BG);
+        if ui.tour.step > 0 {
+            tour::render(self, ui);
+            RestoreDC(dc, save);
+            return;
+        }
+        let dy = motion::value(124, 0.).round() as i32;
+        if dy != 0 {
+            SetWindowOrgEx(dc, 0, -dy, null_mut());
+        }
         let config = keys::CONFIG.get();
         let unavailable = config.failed.iter().filter(|v| **v).count();
         if ui.shortcuts {
@@ -241,7 +263,9 @@ impl Canvas {
             format!("{} × {} px", r - x, b - y)
         };
         self.text(Area(0, 65, 33, 185, 20), &status, 12, 400, SOFT, DT_LEFT);
-        fill(20, 63, 340, 1, 0, 0x403c3a);
+        fill(20, 63, 340, 1, 0, 0x383333);
+        fill(16, 95, 348, 42, 15, 0x292524);
+        fill(13, 356, 354, 125, 18, 0x292524);
         let f = s.frame;
         let style = f.style;
         label(20, 72, 90, "Format");
@@ -272,24 +296,40 @@ impl Canvas {
             let over = ui.hover == id;
             let active = ui.pressed == id;
             let selected = id == 20 + f.ratio || id == 30 + f.grid || id == 102;
-            let tile = if active {
-                0x975016
-            } else if selected {
+            let hover = motion::value(id, if over { 1. } else { 0. });
+            let base = if selected {
                 BLUE
-            } else if over {
-                0x4b4642
+            } else if (20..26).contains(&id) {
+                0x292524
+            } else if id == 99 {
+                BG
             } else {
                 TILE
+            };
+            let tile = if active {
+                0x94511b
+            } else {
+                motion::mix(base, 0xffffff, hover * 0.10)
             };
             if ui.focus == id {
                 fill(x - 3, y - 3, w + 6, h + 6, 12, TINT);
                 fill(x - 1, y - 1, w + 2, h + 2, 10, BG);
             }
             let button = |t: &str, px, fg| {
-                self.block(area, 10, tile);
+                let d = if active { 1 } else { 0 };
+                self.block(
+                    Area(id, x + d, y + d, w - 2 * d, h - 2 * d),
+                    if id == 101 || id == tour::HELP {
+                        16
+                    } else {
+                        11
+                    },
+                    tile,
+                );
                 self.text(area, t, px, 600, fg, DT_CENTER);
             };
             match id {
+                tour::HELP => button("?", 16, TEXT),
                 1 => button(if s.hidden { "Show" } else { "Hide" }, 13, TEXT),
                 101 => button("−", 22, TEXT),
                 103 => {
@@ -306,7 +346,14 @@ impl Canvas {
                     );
                     let on = !s.tray_off && !s.tray_failed;
                     fill(316, 496, 42, 22, 11, if on { BLUE } else { 0x615c58 });
-                    fill(if on { 338 } else { 318 }, 498, 18, 18, 9, TEXT);
+                    fill(
+                        motion::value(125, if on { 338. } else { 318. }).round() as i32,
+                        498,
+                        18,
+                        18,
+                        9,
+                        TEXT,
+                    );
                 }
                 102 => button("Done", 15, TEXT),
                 104 => button("Shortcuts", 14, TEXT),
@@ -370,7 +417,11 @@ impl Canvas {
                     if p > 0 {
                         fill(START, cy - 3, p, 6, 3, 0xff890f);
                     }
-                    let rad = if over || active { 10 } else { 8 };
+                    let rad = if active {
+                        11
+                    } else {
+                        8 + (2. * hover).round() as i32
+                    };
                     fill(START + p - rad, cy - rad, 2 * rad, 2 * rad, rad, TEXT);
                     self.text(
                         Area(0, 301, cy - 13, 59, 26),
@@ -442,9 +493,11 @@ pub unsafe fn refresh() {
     }
 }
 unsafe fn close(win: HWND) {
+    motion::stop(win);
     keys::listen(None);
     ShowWindow(win, SW_MINIMIZE);
     UI.set(Panel {
+        tour: UI.get().tour,
         window: win,
         overlay: UI.get().overlay,
         ..Default::default()
@@ -452,8 +505,13 @@ unsafe fn close(win: HWND) {
 }
 unsafe fn choose(win: HWND, id: usize) {
     let mut ui = UI.get();
+    if ui.tour.step > 0 || id == tour::HELP {
+        tour::choose(ui, id);
+        return;
+    }
     match id {
         104 | 106 => {
+            motion::animate(win, 124, if id == 104 { 12. } else { -12. }, 0., 240.);
             keys::listen(None);
             ui.shortcuts = id == 104;
             ui.hover = 0;
@@ -473,6 +531,16 @@ unsafe fn choose(win: HWND, id: usize) {
             return;
         }
         _ => {}
+    }
+    if id == 103 {
+        let on = !STATE.get().tray_off;
+        motion::animate(
+            win,
+            125,
+            if on { 338. } else { 318. },
+            if on { 318. } else { 338. },
+            220.,
+        );
     }
     if id == 101 || id == 102 {
         close(win);
@@ -535,6 +603,11 @@ pub unsafe fn menu(overlay: HWND) {
         UI.set(Panel {
             window: win,
             overlay,
+            tour: if tour::first_run() {
+                tour::Tour::start(STATE.get().frame)
+            } else {
+                tour::Tour::default()
+            },
             ..Default::default()
         });
         SetWindowDisplayAffinity(win, WDA_EXCLUDEFROMCAPTURE);
@@ -548,6 +621,7 @@ pub unsafe fn menu(overlay: HWND) {
         resize(win);
         ShowWindow(win, SW_SHOW);
     }
+    motion::animate(win, 124, 12., 0., 260.);
     SetForegroundWindow(win);
     SetFocus(win);
     refresh();
@@ -562,6 +636,11 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         ((lp >> 16) as i16 as i32) * H / h,
     );
     match msg {
+        WM_TIMER if wp == motion::TIMER => motion::tick(win),
+        WM_SETTINGCHANGE => {
+            motion::stop(win);
+            refresh();
+        }
         WM_PAINT => {
             let mut ps = PAINTSTRUCT::default();
             let dc = BeginPaint(win, &mut ps);
@@ -573,6 +652,9 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
         WM_CLOSE => close(win),
         0x02a3 => {
             // WM_MOUSELEAVE
+            if ui.hover != 0 {
+                motion::animate(win, ui.hover, 1., 0., 170.);
+            }
             ui.hover = 0;
             UI.set(ui);
             refresh();
@@ -590,6 +672,14 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 TrackMouseEvent(&mut track);
             }
             ui.hover = id;
+            if old.hover != id {
+                if old.hover != 0 {
+                    motion::animate(win, old.hover, 1., 0., 160.);
+                }
+                if id != 0 {
+                    motion::animate(win, id, 0., 1., 160.);
+                }
+            }
             if msg == WM_LBUTTONDOWN {
                 if y < 64 && id == 0 {
                     return DefWindowProcW(
@@ -644,6 +734,12 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             }
         }
         WM_KEYDOWN => match wp as u16 {
+            VK_ESCAPE if ui.tour.step > 0 => choose(win, tour::SKIP),
+            VK_RETURN if ui.tour.step > 0 && ui.focus == 0 && lp & (1 << 30) == 0 => {
+                choose(win, tour::NEXT)
+            }
+            VK_RIGHT if ui.tour.step > 0 => choose(win, tour::NEXT),
+            VK_LEFT if ui.tour.step > 0 => choose(win, tour::BACK),
             VK_ESCAPE if ui.shortcuts => choose(win, 106),
             VK_ESCAPE => close(win),
             VK_TAB => {
@@ -661,7 +757,7 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 refresh();
             }
             VK_SPACE | VK_RETURN if ui.focus < 110 && lp & (1 << 30) == 0 => choose(win, ui.focus),
-            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN if !ui.shortcuts => {
+            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN if !ui.shortcuts && ui.tour.step == 0 => {
                 let f = STATE.get().frame;
                 let d = if wp as u16 == VK_LEFT || wp as u16 == VK_DOWN {
                     -1
@@ -710,8 +806,21 @@ fn preview() {
             excluded: true,
             ..Default::default()
         });
-        for shortcuts in [false, true] {
+        for page in 0..5 {
+            let shortcuts = page == 1;
+            let mut tour = tour::Tour::default();
+            if page >= 2 {
+                tour.step = page - 1;
+                if page == 4 {
+                    tour = tour::Tour::start(Frame {
+                        zoom: 20,
+                        ..Default::default()
+                    });
+                    tour.step = 3;
+                }
+            }
             UI.set(Panel {
+                tour,
                 shortcuts,
                 ..Default::default()
             });
@@ -719,7 +828,7 @@ fn preview() {
                 assert_eq!(hit(x + w / 2, y + h / 2), id);
             }
             surface(W, H, UI.get(), |dc| {
-                if !shortcuts {
+                if page == 0 {
                     assert_eq!(GetPixel(dc, 33, 333), 0xffffff);
                 }
                 if std::env::var_os("FRAMEGUIDE_PREVIEW").is_some() {
@@ -730,11 +839,13 @@ fn preview() {
                         }
                     }
                     std::fs::write(
-                        if shortcuts {
-                            "target/shortcuts.rgb"
-                        } else {
-                            "target/panel.rgb"
-                        },
+                        [
+                            "target/panel.rgb",
+                            "target/shortcuts.rgb",
+                            "target/welcome.rgb",
+                            "target/guides.rgb",
+                            "target/zoom.rgb",
+                        ][page],
                         bytes,
                     )
                     .unwrap();

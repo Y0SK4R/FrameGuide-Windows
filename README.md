@@ -8,8 +8,8 @@ Windows 11 x64 · No installation required · [Release notes and checksum](https
 
 ## Your first shot
 
-1. Open **FrameGuide.exe** and pick a format and guide. Choose **Outline only** for a clear view.
-2. Adjust the color, thickness, opacity and zoom. Click **Done** to minimize the panel.
+1. Open **FrameGuide.exe**. Try a format, guide and zoom in the walkthrough. Select **Use this frame** to save your setup, or **Skip** to go straight to the controls.
+2. Adjust the outline color, thickness and opacity. Click **Done** to minimize the panel. Use **?** to replay the walkthrough.
 3. Record as usual. Keep your subject inside the outline, then crop to match it in your editor.
 
 ![A 9:16 guide around the approaching jet in a widescreen recording](docs/vertical.svg)

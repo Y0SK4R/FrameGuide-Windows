@@ -337,6 +337,7 @@ fn main() {
             null(),
         );
         let (style, grid, tray_off) = Style::load();
+        let (ratio, zoom) = panel::startup();
         if hwnd.is_null()
             || SetLayeredWindowAttributes(hwnd, KEY, style.alpha(), LWA_COLORKEY | LWA_ALPHA) == 0
         {
@@ -353,6 +354,8 @@ fn main() {
             tray_failed: !tray_off && !tray(hwnd, NIM_ADD),
             taskbar_created: RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
             frame: Frame {
+                ratio,
+                zoom,
                 style,
                 grid,
                 ..Default::default()
