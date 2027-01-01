@@ -1,6 +1,6 @@
 use super::*;
 const W: i32 = 380;
-const H: i32 = 510;
+const H: i32 = 600;
 const BG: u32 = 0x211e1d;
 const TILE: u32 = 0x363231;
 const TEXT: u32 = 0xfaf8f7;
@@ -9,7 +9,7 @@ const BLUE: u32 = 0xe37309;
 const TINT: u32 = 0xffb65f;
 const TRACK: i32 = 164;
 const START: i32 = 122;
-const SLIDERS: [i32; 3] = [326, 366, 406];
+const SLIDERS: [i32; 3] = [378, 418, 458];
 #[derive(Clone, Copy, Default)]
 struct Panel {
     window: HWND,
@@ -26,19 +26,26 @@ fn areas() -> Vec<Area> {
     for i in 0..6 {
         v.push(Area(20 + i, 20 + i as i32 * 58, 99, 50, 34));
     }
-    for i in 0..5 {
-        v.push(Area(30 + i, 20 + i as i32 * 69, 181, 64, 46));
+    for i in 0..GRIDS.len() {
+        v.push(Area(
+            30 + i,
+            20 + (i as i32 % 5) * 69,
+            181 + (i as i32 / 5) * 52,
+            64,
+            46,
+        ));
     }
     for i in 0..10 {
-        v.push(Area(40 + i, 19 + i as i32 * 35, 265, 28, 32));
+        v.push(Area(40 + i, 19 + i as i32 * 35, 317, 28, 32));
     }
     for (i, y) in SLIDERS.iter().enumerate() {
         v.push(Area(110 + i, START - 10, *y - 16, TRACK + 20, 32));
     }
     v.extend([
-        Area(10, 16, 451, 84, 39),
-        Area(99, 110, 451, 68, 39),
-        Area(102, 244, 451, 116, 39),
+        Area(103, 18, 490, 344, 34),
+        Area(10, 16, 541, 84, 39),
+        Area(99, 110, 541, 68, 39),
+        Area(102, 244, 541, 116, 39),
     ]);
     v
 }
@@ -137,15 +144,15 @@ impl Canvas {
         let hint = if ui.focus != 0 { ui.focus } else { ui.hover };
         note(
             152,
-            GRIDS[if (30..35).contains(&hint) {
+            GRIDS[if (30..40).contains(&hint) {
                 hint - 30
             } else {
                 f.grid
             }],
         );
-        label(20, 238, 110, "Outline color");
+        label(20, 290, 110, "Outline color");
         note(
-            238,
+            290,
             COLORS[if (40..50).contains(&hint) {
                 hint - 40
             } else {
@@ -153,7 +160,7 @@ impl Canvas {
             }]
             .0,
         );
-        fill(20, 435, 340, 1, 0, 0x403c3a);
+        fill(20, 483, 340, 1, 0, 0x403c3a);
         for area in areas() {
             let Area(id, x, y, w, h) = area;
             let over = ui.hover == id;
@@ -178,7 +185,23 @@ impl Canvas {
             };
             match id {
                 1 => button(if s.hidden { "Show" } else { "Hide" }, 13, TEXT),
-                101 => button("×", 22, TEXT),
+                101 => button("−", 22, TEXT),
+                103 => {
+                    self.block(area, 10, if over || active { tile } else { BG });
+                    label(
+                        22,
+                        496,
+                        270,
+                        if s.tray_failed {
+                            "Tray unavailable · Retry"
+                        } else {
+                            "Show in system tray"
+                        },
+                    );
+                    let on = !s.tray_off && !s.tray_failed;
+                    fill(316, 496, 42, 22, 11, if on { BLUE } else { 0x615c58 });
+                    fill(if on { 338 } else { 318 }, 498, 18, 18, 9, TEXT);
+                }
                 102 => button("Done", 15, TEXT),
                 10 => button("Reset", 14, TEXT),
                 99 => button("Quit", 14, 0xbab4ff),
@@ -187,7 +210,7 @@ impl Canvas {
                     14,
                     TEXT,
                 ),
-                30..=34 => {
+                30..=39 => {
                     self.block(area, 10, tile);
                     let (a, b) = (x + 14, y + 11);
                     let ink = if selected { TEXT } else { 0xe4dbd8 };
@@ -195,6 +218,9 @@ impl Canvas {
                     fill(a + 2, b + 2, 32, 20, 2, tile);
                     if id == 32 {
                         self.text(area, "φ", 18, 600, ink, DT_CENTER);
+                    } else if id == 39 {
+                        fill(a + 5, b + 4, 26, 16, 1, ink);
+                        fill(a + 6, b + 5, 24, 14, 1, tile);
                     } else {
                         for &p in (Frame {
                             grid: id - 30,
@@ -202,8 +228,12 @@ impl Canvas {
                         })
                         .lines()
                         {
-                            fill(a + 36 * p / 10000, b, 1, 24, 0, ink);
-                            fill(a, b + 24 * p / 10000, 36, 1, 0, ink);
+                            if !matches!(id, 35 | 37) {
+                                fill(a + 36 * p / 10000, b, 1, 24, 0, ink);
+                            }
+                            if id != 36 {
+                                fill(a, b + 24 * p / 10000, 36, 1, 0, ink);
+                            }
                         }
                     }
                 }
@@ -292,7 +322,7 @@ unsafe fn surface(width: i32, height: i32, ui: Panel, mut output: impl FnMut(HDC
 }
 pub unsafe fn above_overlay() -> HWND {
     let win = UI.get().window;
-    if !win.is_null() && IsWindowVisible(win) != 0 {
+    if !win.is_null() && IsWindowVisible(win) != 0 && IsIconic(win) == 0 {
         win
     } else {
         HWND_TOPMOST
@@ -305,7 +335,7 @@ pub unsafe fn refresh() {
     }
 }
 unsafe fn close(win: HWND) {
-    ShowWindow(win, SW_HIDE);
+    ShowWindow(win, SW_MINIMIZE);
     UI.set(Panel {
         window: win,
         overlay: UI.get().overlay,
@@ -345,6 +375,7 @@ pub unsafe fn menu(overlay: HWND) {
     if win.is_null() {
         let name = wide("FrameGuide.Panel");
         let wc = WNDCLASSW {
+            hIcon: LoadIconW(GetModuleHandleW(null()), APP_ICON),
             hInstance: GetModuleHandleW(null()),
             lpszClassName: name.as_ptr(),
             lpfnWndProc: Some(events),
@@ -354,10 +385,10 @@ pub unsafe fn menu(overlay: HWND) {
         };
         RegisterClassW(&wc);
         win = CreateWindowExW(
-            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            WS_EX_TOPMOST | WS_EX_APPWINDOW,
             name.as_ptr(),
             wide("FrameGuide").as_ptr(),
-            WS_POPUP,
+            WS_POPUP | WS_MINIMIZEBOX | WS_SYSMENU,
             0,
             0,
             W,
@@ -377,12 +408,15 @@ pub unsafe fn menu(overlay: HWND) {
         });
         SetWindowDisplayAffinity(win, WDA_EXCLUDEFROMCAPTURE);
     }
-    if IsWindowVisible(win) != 0 {
+    if IsIconic(win) != 0 {
+        ShowWindow(win, SW_RESTORE);
+    } else if IsWindowVisible(win) != 0 {
         close(win);
         return;
+    } else {
+        resize(win);
+        ShowWindow(win, SW_SHOW);
     }
-    resize(win);
-    ShowWindow(win, SW_SHOW);
     SetForegroundWindow(win);
     SetFocus(win);
     refresh();
@@ -536,7 +570,7 @@ fn preview() {
             ..Default::default()
         });
         surface(W, H, Panel::default(), |dc| {
-            assert_eq!(GetPixel(dc, 33, 281), 0xffffff);
+            assert_eq!(GetPixel(dc, 33, 333), 0xffffff);
             if std::env::var_os("FRAMEGUIDE_PREVIEW").is_some() {
                 let mut bytes = Vec::new();
                 for y in 0..H {

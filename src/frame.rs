@@ -6,12 +6,17 @@ pub const RATIOS: [(&str, i32, i32); 6] = [
     ("4:3   Classic", 4, 3),
     ("21:9   Wide", 21, 9),
 ];
-pub const GRIDS: [&str; 5] = [
+pub const GRIDS: [&str; 10] = [
     "Rule of thirds",
     "Center cross",
     "Golden ratio",
     "Quarters",
     "Outline only",
+    "Horizontal thirds",
+    "Vertical thirds",
+    "Horizon",
+    "Fifths",
+    "10% inset",
 ];
 #[derive(Default, Clone, Copy)]
 pub struct Frame {
@@ -36,10 +41,12 @@ impl Frame {
     }
     pub fn lines(self) -> &'static [i32] {
         match self.grid {
-            0 => &[3333, 6667],
-            1 => &[5000],
+            0 | 5 | 6 => &[3333, 6667],
+            1 | 7 => &[5000],
             2 => &[3820, 6180],
             3 => &[2500, 5000, 7500],
+            8 => &[2000, 4000, 6000, 8000],
+            9 => &[1000, 9000],
             _ => &[],
         }
     }

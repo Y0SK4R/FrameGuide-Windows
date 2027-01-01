@@ -37,6 +37,9 @@ const KEYS: [u16; 12] = [
 ];
 #[derive(Default, Clone, Copy)]
 struct State {
+    tray_off: bool,
+    tray_failed: bool,
+    taskbar_created: u32,
     previous_grid: usize,
     frame: Frame,
     hidden: bool,
@@ -79,10 +82,19 @@ unsafe fn draw(dc: HDC, w: i32, h: i32, mut frame: Frame) {
     for &t in frame.lines() {
         let a = x + ((r - x) * t + 5000) / 10000;
         let c = y + ((b - y) * t + 5000) / 10000;
-        rect(a - 1, y, a + 2, b, dark);
-        rect(a, y, a + 1, b, white);
-        rect(x, c - 1, r, c + 2, dark);
-        rect(x, c, r, c + 1, white);
+        let (mx, my) = if frame.grid == 9 {
+            ((r - x + 5) / 10, (b - y + 5) / 10)
+        } else {
+            (0, 0)
+        };
+        if !matches!(frame.grid, 5 | 7) {
+            rect(a - 1, y + my, a + 2, b - my + my.min(1), dark);
+            rect(a, y + my, a + 1, b - my + my.min(1), white);
+        }
+        if frame.grid != 6 {
+            rect(x + mx, c - 1, r - mx + mx.min(1), c + 2, dark);
+            rect(x + mx, c, r - mx + mx.min(1), c + 1, white);
+        }
     }
     let color = COLORS[frame.style.color].1;
     let width = WIDTHS[frame.style.width];
@@ -154,6 +166,25 @@ fn offscreen_guides() {
                 }
             }
         }
+        for (grid, x, y, other_x, other_y) in [
+            (5, 50, 180, 320, 60),
+            (6, 320, 60, 50, 180),
+            (7, 30, 270, 480, 30),
+            (8, 192, 40, 320, 60),
+            (9, 96, 100, 96, 20),
+        ] {
+            draw(
+                dc,
+                960,
+                540,
+                Frame {
+                    grid,
+                    ..Default::default()
+                },
+            );
+            assert_eq!(GetPixel(dc, x, y), 0xfafafa);
+            assert_eq!(GetPixel(dc, other_x, other_y), KEY);
+        }
         SelectObject(dc, old);
         DeleteObject(bitmap);
         DeleteDC(dc);
@@ -184,7 +215,16 @@ unsafe fn action(hwnd: HWND, id: usize) {
         60..=66 => f.style.width = id - 60,
         80..=90 => f.style.opacity = id - 80,
         20..=25 => f.ratio = id - 20,
-        30..=34 => f.grid = id - 30,
+        30..=39 => f.grid = id - 30,
+        103 => {
+            if s.tray_off || s.tray_failed {
+                s.tray_failed = !tray(hwnd, NIM_ADD);
+                s.tray_off = false;
+            } else {
+                tray(hwnd, NIM_DELETE);
+                s.tray_off = true;
+            }
+        }
         200..=260 => f.zoom = (id as i32 - 200) * 5,
         99 => {
             DestroyWindow(hwnd);
@@ -195,8 +235,8 @@ unsafe fn action(hwnd: HWND, id: usize) {
     if f.grid == 4 && before.grid != 4 {
         s.previous_grid = before.grid;
     }
-    if before.style != f.style || before.grid != f.grid {
-        f.style.save(f.grid);
+    if before.style != f.style || before.grid != f.grid || id == 103 {
+        f.style.save(f.grid, s.tray_off);
     }
     let (w, h) = size();
     f.bounds(w, h);
@@ -239,6 +279,14 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         WM_PAINT => paint(hwnd),
         WM_HOTKEY => action(hwnd, wp),
         WM_DISPLAYCHANGE => action(hwnd, 0),
+        msg if msg != 0 && msg == STATE.get().taskbar_created => {
+            let mut s = STATE.get();
+            if !s.tray_off {
+                s.tray_failed = !tray(hwnd, NIM_ADD);
+                STATE.set(s);
+                panel::refresh();
+            }
+        }
         TRAY if matches!(lp as u32, WM_LBUTTONUP | WM_RBUTTONUP) => menu(hwnd),
         WM_DESTROY => {
             tray(hwnd, NIM_DELETE);
@@ -281,20 +329,22 @@ fn main() {
             wc.hInstance,
             null(),
         );
-        let (style, grid) = Style::load();
+        let (style, grid, tray_off) = Style::load();
         if hwnd.is_null()
             || SetLayeredWindowAttributes(hwnd, KEY, style.alpha(), LWA_COLORKEY | LWA_ALPHA) == 0
-            || !tray(hwnd, NIM_ADD)
         {
             MessageBoxW(
                 null_mut(),
-                wide("Could not start the overlay or add its tray icon.").as_ptr(),
+                wide("Could not start the overlay.").as_ptr(),
                 wide("FrameGuide").as_ptr(),
                 MB_ICONERROR,
             );
             return;
         }
         let mut s = State {
+            tray_off,
+            tray_failed: !tray_off && !tray(hwnd, NIM_ADD),
+            taskbar_created: RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
             frame: Frame {
                 style,
                 grid,

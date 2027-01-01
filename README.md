@@ -45,7 +45,21 @@ Moving or resizing the guides only changes what you see on screen. FrameGuide do
 
 ![FrameGuide floating panel with format buttons, guide previews, colors and sliders](docs/panel.png)
 
-Drag the title bar to move the panel. Pick a format, hover over a guide icon to read its name and drag the sliders to see changes live. **Reset** centers the frame and resets zoom. **Done** or **Esc** closes the panel and leaves the guides visible. **Quit** exits FrameGuide.
+Drag the title bar to move the panel. Pick a format, hover over a guide icon to read its name and drag the sliders to see changes live. **Reset** centers the frame and resets zoom.
+
+**Done**, **Esc** or the minus button minimizes the controls to the Windows taskbar. The guides stay in place. Click FrameGuide on the taskbar or press **Ctrl + Alt + M** to bring the panel back.
+
+**Show in system tray** starts on. Switch it off to remove the tray icon while keeping the taskbar button. FrameGuide remembers your choice. Windows may put the icon in the tray overflow. Choose **Quit** to exit completely.
+
+## Choose a guide
+
+| Top row, left to right | Bottom row, left to right |
+| --- | --- |
+| **Rule of thirds** lines up your subject with an intersection. | **Horizontal thirds** helps place a horizon high or low. |
+| **Center cross** marks the exact middle of your shot. | **Vertical thirds** leaves room for motion to the left or right. |
+| **Golden ratio** moves the intersections closer to center. | **Horizon** gives you a single level reference across the middle. |
+| **Quarters** divides the shot into a 4×4 grid. | **Fifths** uses a finer 5×5 grid. |
+| **Outline only** keeps the inside clear. | **10% inset** marks an inner box for titles and important details. |
 
 Use **Tab** and **Shift + Tab** to move between controls, **Space** to select a button and the arrow keys to adjust a focused slider.
 
@@ -71,7 +85,7 @@ Hold **Ctrl + Alt** and press a key below.
 | **F** | Hide or show the guides |
 | **O** | Toggle outline only |
 | **R** | Cycle 16:9, 9:16, 1:1, 4:5, 4:3 and 21:9 |
-| **G** | Cycle thirds, center cross, golden ratio, quarters and outline only |
+| **G** | Cycle all ten guides |
 | **+ / −** | Zoom from 100% to 400% in 5-point steps |
 | **Arrows** | Move the frame 8 pixels |
 | **0** | Reset zoom and center the frame |
