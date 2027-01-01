@@ -1,6 +1,8 @@
 # FrameGuide
 
-Line up a vertical clip, keep a game HUD out of shot, or frame a landscape recording using the rule of thirds. FrameGuide draws click-through guides over your primary Windows display while you play.
+**Record in widescreen. Frame for vertical. Crop in your editor.**
+
+FrameGuide puts a click-through viewfinder over your primary Windows display. Choose **9:16** to see which part of your gameplay will fit a vertical video while you record the full **16:9** shot. Keep the action inside the guides and use the same footage for a full-length video and a Short.
 
 [![Download FrameGuide for Windows x64](docs/download.svg)](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe)
 
@@ -10,25 +12,18 @@ Line up a vertical clip, keep a game HUD out of shot, or frame a landscape recor
 
 ## Your first shot
 
-1. Download **FrameGuide.exe** and double-click it. No installer, Rust toolchain, or OBS plugin is needed.
-2. Pick a format and grid from the menu that opens at your pointer. Reopen it with **Ctrl + Alt + M** or click the blue viewfinder in the Windows system tray.
-3. Zoom in to make room for movement, then use **Ctrl + Alt + Arrow keys** to position your frame. For a vertical clip, choose **9:16** and move the guides left or right to follow your subject.
-4. Open the menu to see the frame size and crop values. Use **Quit FrameGuide** in the menu when you're done.
+1. **Open FrameGuide.exe.** Choose **9:16 Vertical** from the menu. Press **Ctrl + Alt + M** to reopen it or click the blue viewfinder in the system tray.
+2. **Set up the shot.** Leave the frame centered for an easy center crop later. Pick **Rule of thirds** to help position your subject, or **Frame only** for a clear view.
+3. **Record the full screen as usual.** Keep your subject and any important text inside the vertical frame. For example, if you're filming a plane landing, keep both wingtips inside the guides as it approaches.
+4. **Crop when you edit.** Create a 9:16 timeline in your editor (for example, 1080 × 1920). Add the widescreen clip, scale it to fill the height, then slide it left or right until the shot matches what you framed. Use position keyframes if the subject moves out of frame.
 
-FrameGuide only draws guides. It doesn't record your screen, change OBS settings, collect analytics, or need an internet connection.
+> **Check a short test clip first.** FrameGuide asks Windows to keep the overlay out of recordings. If the lines show up in your footage, line up the shot and press **Ctrl + Alt + F** to hide them before recording.
 
-## Match the frame in OBS
+## Keep the HUD out of a widescreen edit
 
-For an uncropped **Display Capture** source at your primary monitor's native resolution, open **Transform → Edit Transform** in OBS. Copy the four values from the FrameGuide menu into the corresponding crop fields.
+Choose **16:9** and zoom in with **Ctrl + Alt + Plus** until the game UI sits outside the frame. Move the guide with **Ctrl + Alt + Arrow keys**. In your editor, zoom and reposition the clip to match.
 
-| FrameGuide | L | T | R | B |
-| --- | ---: | ---: | ---: | ---: |
-| OBS crop field | Left | Top | Right | Bottom |
-| Example in pixels | 480 | 270 | 480 | 270 |
-
-On a 1920 × 1080 display, this example gives you a centered 960 × 540 shot at 200% zoom. Fit the cropped source to a matching canvas. Game Capture and Window Capture may use different coordinates.
-
-> **Before recording**, close the menu and check a short test clip. FrameGuide asks Windows to exclude the guides from capture, but results depend on your capture method. If the guides appear, hide them with **Ctrl + Alt + F** after framing.
+Moving or resizing the guides only changes what you see on screen. FrameGuide doesn't record video, change your recorder settings, or save framing data to your footage. It works offline and collects no analytics.
 
 ## Shortcuts
 
@@ -36,7 +31,7 @@ Hold **Ctrl + Alt** and press a key below.
 
 | Key | Action |
 | --- | --- |
-| **M** | Open the menu and view crop values |
+| **M** | Open the framing menu |
 | **F** | Hide or show the guides |
 | **R** | Cycle 16:9, 9:16, 1:1, 4:5, 4:3 and 21:9 |
 | **G** | Cycle thirds, center cross, golden ratio, quarters and frame only |
