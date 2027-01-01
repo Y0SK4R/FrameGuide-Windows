@@ -6,6 +6,8 @@ FrameGuide draws click-through guides over your primary Windows display. Record 
 
 Windows 11 x64 · No installation required · [Release notes and checksum](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest)
 
+> **Windows warning** — FrameGuide is unsigned, so Microsoft Defender SmartScreen may show “Windows protected your PC” when you first open it. Only run the file if you trust the source and its SHA-256 checksum matches the one in the release notes.
+
 ## Your first shot
 
 1. Open **FrameGuide.exe**. Try a format, guide and zoom in the walkthrough. Select **Use this frame** to save your setup, or **Skip** to go straight to the controls.
