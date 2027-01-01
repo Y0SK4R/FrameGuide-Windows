@@ -1,4 +1,4 @@
-# FrameGuide
+<h1><img src="docs/icon.png" width="48" height="48" align="absmiddle" alt=""> FrameGuide</h1>
 
 FrameGuide draws click-through guides over your primary Windows display. Record in **16:9** while keeping the action inside a **9:16** frame for Shorts, Reels or TikTok. Crop the footage later in your editor.
 
