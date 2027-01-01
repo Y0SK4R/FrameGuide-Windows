@@ -1,11 +1,13 @@
 #![windows_subsystem = "windows"]
 #![allow(unsafe_op_in_unsafe_fn)]
 mod frame;
+mod style;
 use frame::*;
 use std::{
     cell::Cell,
     ptr::{null, null_mut},
 };
+use style::*;
 use windows_sys::Win32::{
     Foundation::*,
     Graphics::Gdi::*,
@@ -17,7 +19,7 @@ const TRAY: u32 = WM_APP + 1;
 // Win32 MAKEINTRESOURCEW for the icon group in app.rc.
 const APP_ICON: *const u16 = std::ptr::without_provenance(1);
 const KEY: u32 = 0x010101;
-const KEYS: [u16; 11] = [
+const KEYS: [u16; 12] = [
     VK_F,
     VK_G,
     VK_R,
@@ -29,9 +31,11 @@ const KEYS: [u16; 11] = [
     VK_DOWN,
     VK_0,
     VK_M,
+    VK_O,
 ];
 #[derive(Default, Clone, Copy)]
 struct State {
+    previous_grid: usize,
     frame: Frame,
     hidden: bool,
     excluded: bool,
@@ -71,7 +75,6 @@ unsafe fn draw(dc: HDC, w: i32, h: i32, mut frame: Frame) {
     rect(0, 0, w, h, KEY);
     let dark = 0x151515;
     let white = 0xfafafa;
-    let blue = 0xffa64d;
     for &t in frame.lines() {
         let a = x + ((r - x) * t + 5000) / 10000;
         let c = y + ((b - y) * t + 5000) / 10000;
@@ -80,20 +83,12 @@ unsafe fn draw(dc: HDC, w: i32, h: i32, mut frame: Frame) {
         rect(x, c - 1, r, c + 2, dark);
         rect(x, c, r, c + 1, white);
     }
-    for i in [x, r - 2] {
-        rect(i, y, i + 2, b, dark);
-        rect(i, y, i + 1, b, white);
-    }
-    for j in [y, b - 2] {
-        rect(x, j, r, j + 2, dark);
-        rect(x, j, r, j + 1, white);
-    }
-    for (i, u) in [(x, x), (r - 4, r - 24)] {
-        for (j, v) in [(y, y), (b - 4, b - 24)] {
-            rect(i, v, i + 4, v + 24, blue);
-            rect(u, j, u + 24, j + 4, blue);
-        }
-    }
+    let color = COLORS[frame.style.color].1;
+    let width = WIDTHS[frame.style.width];
+    rect(x, y, r, y + width, color);
+    rect(x, b - width, r, b, color);
+    rect(x, y, x + width, b, color);
+    rect(r - width, y, r, b, color);
 }
 
 #[test]
@@ -104,7 +99,7 @@ fn offscreen_guides() {
         let old = SelectObject(dc, bitmap);
         assert!(!old.is_null());
         draw(dc, 960, 540, Frame::default());
-        assert_eq!(GetPixel(dc, 0, 0), 0xffa64d);
+        assert_eq!(GetPixel(dc, 0, 0), 0xffffff);
         assert_eq!(GetPixel(dc, 320, 80), 0xfafafa);
         assert_eq!(GetPixel(dc, 400, 360), 0xfafafa);
         assert_eq!(GetPixel(dc, 480, 270), KEY);
@@ -120,10 +115,62 @@ fn offscreen_guides() {
         );
         assert_eq!(GetPixel(dc, 0, 0), KEY);
         assert_eq!(GetPixel(dc, 480, 270), 0xfafafa);
+        for (color, &(_, rgb)) in COLORS.iter().enumerate() {
+            assert_ne!(rgb, KEY);
+            for (width, &t) in WIDTHS.iter().enumerate() {
+                draw(
+                    dc,
+                    960,
+                    540,
+                    Frame {
+                        grid: 4,
+                        style: Style {
+                            color,
+                            width,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    },
+                );
+                for (x, y) in [
+                    (t - 1, 250),
+                    (960 - t, 250),
+                    (450, t - 1),
+                    (450, 540 - t),
+                    (0, 0),
+                ] {
+                    assert_eq!(GetPixel(dc, x, y), rgb);
+                }
+                for (x, y) in [
+                    (t, 250),
+                    (959 - t, 250),
+                    (450, t),
+                    (450, 539 - t),
+                    (320, 180),
+                    (480, 270),
+                ] {
+                    assert_eq!(GetPixel(dc, x, y), KEY);
+                }
+            }
+        }
         SelectObject(dc, old);
         DeleteObject(bitmap);
         DeleteDC(dc);
     }
+}
+unsafe fn options(
+    m: HMENU,
+    title: &str,
+    base: usize,
+    current: usize,
+    labels: impl Iterator<Item = String>,
+) {
+    let sub = CreatePopupMenu();
+    for (i, label) in labels.enumerate() {
+        let flags = if i == current { MF_CHECKED } else { MF_STRING };
+        AppendMenuW(sub, flags, base + i, wide(&label).as_ptr());
+    }
+    AppendMenuW(m, MF_POPUP, sub as usize, wide(title).as_ptr());
 }
 unsafe fn menu(hwnd: HWND) {
     let mut s = STATE.get();
@@ -189,11 +236,35 @@ unsafe fn menu(hwnd: HWND) {
         },
         false,
     );
+    item(12, "Outline only\tCtrl+Alt+O", s.frame.grid == 4);
+    let style = s.frame.style;
+    options(
+        m,
+        &format!("Outline color     {}", COLORS[style.color].0),
+        40,
+        style.color,
+        COLORS.iter().map(|c| c.0.to_string()),
+    );
+    options(
+        m,
+        &format!("Thickness     {} px", WIDTHS[style.width]),
+        60,
+        style.width,
+        WIDTHS.iter().map(|n| format!("{n} px")),
+    );
+    options(
+        m,
+        &format!("Overlay opacity     {}%", OPACITY[style.opacity]),
+        80,
+        style.opacity,
+        OPACITY.iter().map(|n| format!("{n}%")),
+    );
+    sep();
     for (i, (label, _, _)) in RATIOS.iter().enumerate() {
         item(20 + i, label, i == s.frame.ratio);
     }
     sep();
-    for (i, label) in GRIDS.iter().enumerate() {
+    for (i, label) in GRIDS[..4].iter().enumerate() {
         item(30 + i, label, i == s.frame.grid);
     }
     sep();
@@ -226,6 +297,7 @@ unsafe fn menu(hwnd: HWND) {
 }
 unsafe fn action(hwnd: HWND, id: usize) {
     let mut s = STATE.get();
+    let before = s.frame;
     let f = &mut s.frame;
     match id {
         1 => s.hidden = !s.hidden,
@@ -243,6 +315,10 @@ unsafe fn action(hwnd: HWND, id: usize) {
             f.dy = 0;
         }
         11 => return menu(hwnd),
+        12 => f.grid = if f.grid == 4 { s.previous_grid } else { 4 },
+        40..=49 => f.style.color = id - 40,
+        60..=66 => f.style.width = id - 60,
+        80..=90 => f.style.opacity = id - 80,
         20..=25 => f.ratio = id - 20,
         30..=34 => f.grid = id - 30,
         99 => {
@@ -251,9 +327,18 @@ unsafe fn action(hwnd: HWND, id: usize) {
         }
         _ => {}
     }
+    if f.grid == 4 && before.grid != 4 {
+        s.previous_grid = before.grid;
+    }
+    if before.style != f.style || before.grid != f.grid {
+        f.style.save(f.grid);
+    }
     let (w, h) = size();
     f.bounds(w, h);
     STATE.set(s);
+    if before.style.opacity != s.frame.style.opacity {
+        SetLayeredWindowAttributes(hwnd, KEY, s.frame.style.alpha(), LWA_COLORKEY | LWA_ALPHA);
+    }
     if s.hidden {
         ShowWindow(hwnd, SW_HIDE);
     } else {
@@ -330,8 +415,9 @@ fn main() {
             wc.hInstance,
             null(),
         );
+        let (style, grid) = Style::load();
         if hwnd.is_null()
-            || SetLayeredWindowAttributes(hwnd, KEY, 195, LWA_COLORKEY | LWA_ALPHA) == 0
+            || SetLayeredWindowAttributes(hwnd, KEY, style.alpha(), LWA_COLORKEY | LWA_ALPHA) == 0
             || !tray(hwnd, NIM_ADD)
         {
             MessageBoxW(
@@ -343,6 +429,11 @@ fn main() {
             return;
         }
         let mut s = State {
+            frame: Frame {
+                style,
+                grid,
+                ..Default::default()
+            },
             excluded: SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0,
             ..Default::default()
         };

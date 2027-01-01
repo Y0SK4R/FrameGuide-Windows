@@ -11,10 +11,11 @@ pub const GRIDS: [&str; 5] = [
     "Center cross",
     "Golden ratio",
     "Quarters",
-    "Frame only",
+    "Outline only",
 ];
 #[derive(Default, Clone, Copy)]
 pub struct Frame {
+    pub style: crate::style::Style,
     pub ratio: usize,
     pub grid: usize,
     pub zoom: i32,

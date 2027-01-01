@@ -13,7 +13,7 @@ FrameGuide puts a click-through viewfinder over your primary Windows display. Ch
 ## Your first shot
 
 1. **Open FrameGuide.exe.** Choose **9:16 Vertical** from the menu. Press **Ctrl + Alt + M** to reopen it or click the blue viewfinder in the system tray.
-2. **Set up the shot.** Leave the frame centered for an easy center crop later. Pick **Rule of thirds** to help position your subject, or **Frame only** for a clear view.
+2. **Set up the shot.** Leave the frame centered for an easy center crop later. Pick **Rule of thirds** to help position your subject, or **Outline only** for a clear view.
 3. **Record the full screen as usual.** Keep your subject and any important text inside the vertical frame. For example, if you're filming a plane landing, keep both wingtips inside the guides as it approaches.
 4. **Crop when you edit.** Create a 9:16 timeline in your editor (for example, 1080 × 1920). Add the widescreen clip, scale it to fill the height, then slide it left or right until the shot matches what you framed. Use position keyframes if the subject moves out of frame.
 
@@ -25,6 +25,18 @@ Choose **16:9** and zoom in with **Ctrl + Alt + Plus** until the game UI sits ou
 
 Moving or resizing the guides only changes what you see on screen. FrameGuide doesn't record video, change your recorder settings, or save framing data to your footage. It works offline and collects no analytics.
 
+## Customize the outline
+
+Press **Ctrl + Alt + O** to hide all interior lines. Press it again to bring back the previous grid. Open **Ctrl + Alt + M** to adjust the appearance.
+
+| Setting | Choices |
+| --- | --- |
+| Outline color | White, light gray, black, sky blue, cyan, green, yellow, orange, red or pink |
+| Thickness | 1, 2, 3, 4, 5, 6 or 8 pixels |
+| Overlay opacity | 10% to 100%, including the grid when visible |
+
+Try **white, 1 px, 50%** for a subtle guide or **yellow, 4 px, 100%** against a busy scene. FrameGuide saves these settings and the selected grid locally in `%LOCALAPPDATA%\FrameGuide\appearance.txt`.
+
 ## Shortcuts
 
 Hold **Ctrl + Alt** and press a key below.
@@ -33,8 +45,9 @@ Hold **Ctrl + Alt** and press a key below.
 | --- | --- |
 | **M** | Open the framing menu |
 | **F** | Hide or show the guides |
+| **O** | Toggle outline only |
 | **R** | Cycle 16:9, 9:16, 1:1, 4:5, 4:3 and 21:9 |
-| **G** | Cycle thirds, center cross, golden ratio, quarters and frame only |
+| **G** | Cycle thirds, center cross, golden ratio, quarters and outline only |
 | **+ / −** | Zoom from 100% to 400% in 5-point steps |
 | **Arrows** | Move the frame 8 pixels |
 | **0** | Reset zoom and center the frame |
