@@ -8,9 +8,13 @@ FrameGuide puts a click-through viewfinder over your primary Windows display. Ch
 
 **Windows 11 · x64 · Portable** &nbsp; [Direct .exe download](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe) · [Release notes and checksum](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest)
 
-![Illustration of full-width, vertical, and zoomed framing guides over the same landscape](docs/framing.svg)
-
 ## Your first shot
+
+![A red 9:16 guide frames the approaching jet from nose to wingtip in a widescreen recording](docs/vertical.svg)
+
+**9:16 · Outline only · 100% zoom**
+
+The vertical guide sits slightly right of center to keep the entire jet in the shot. The original recording still includes the full airfield.
 
 1. **Open FrameGuide.exe.** Choose **9:16 Vertical** from the menu. Press **Ctrl + Alt + M** to reopen it or click the blue viewfinder in the system tray.
 2. **Set up the shot.** Leave the frame centered for an easy center crop later. Pick **Rule of thirds** to help position your subject, or **Outline only** for a clear view.
@@ -19,9 +23,21 @@ FrameGuide puts a click-through viewfinder over your primary Windows display. Ch
 
 > **Check a short test clip first.** FrameGuide asks Windows to keep the overlay out of recordings. If the lines show up in your footage, line up the shot and press **Ctrl + Alt + F** to hide them before recording.
 
+## Line up a widescreen shot
+
+![A rule-of-thirds grid over a row of aircraft, with open sky above and space ahead of the planes](docs/thirds.svg)
+
+**16:9 · Rule of thirds · 100% zoom**
+
+The aircraft noses follow the lower third, leaving open space in the direction they face. Press **Ctrl + Alt + O** to switch between the grid and a clean outline.
+
 ## Keep the HUD out of a widescreen edit
 
-Choose **16:9** and zoom in with **Ctrl + Alt + Plus** until the game UI sits outside the frame. Move the guide with **Ctrl + Alt + Arrow keys**. In your editor, zoom and reposition the clip to match.
+![A red 16:9 outline at 120% zoom leaves the top-left icons and both right-side zoom buttons outside the frame](docs/zoom-120.svg)
+
+**16:9 · Outline only · 120% zoom**
+
+Choose **16:9**, press **Ctrl + Alt + 0** to reset, then press **Ctrl + Alt + Plus** four times. The red outline shows what will stay in the edit. Both zoom buttons and the top-left icons fall outside it. In your editor, zoom in until the outlined area fills the canvas.
 
 Moving or resizing the guides only changes what you see on screen. FrameGuide doesn't record video, change your recorder settings, or save framing data to your footage. It works offline and collects no analytics.
 
