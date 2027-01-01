@@ -25,6 +25,14 @@ Choose **16:9** and zoom in with **Ctrl + Alt + Plus** until the game UI sits ou
 
 Moving or resizing the guides only changes what you see on screen. FrameGuide doesn't record video, change your recorder settings, or save framing data to your footage. It works offline and collects no analytics.
 
+## Floating controls
+
+![FrameGuide floating panel with format buttons, guide previews, colors and sliders](docs/panel.png)
+
+Drag the title bar to move the panel. Pick a format, hover over a guide icon to read its name and drag the sliders to see changes live. **Reset** centers the frame and resets zoom. **Done** or **Esc** closes the panel and leaves the guides visible. **Quit** exits FrameGuide.
+
+Use **Tab** and **Shift + Tab** to move between controls, **Space** to select a button and the arrow keys to adjust a focused slider.
+
 ## Customize the outline
 
 Press **Ctrl + Alt + O** to hide all interior lines. Press it again to bring back the previous grid. Open **Ctrl + Alt + M** to adjust the appearance.
@@ -43,7 +51,7 @@ Hold **Ctrl + Alt** and press a key below.
 
 | Key | Action |
 | --- | --- |
-| **M** | Open the framing menu |
+| **M** | Toggle the floating panel |
 | **F** | Hide or show the guides |
 | **O** | Toggle outline only |
 | **R** | Cycle 16:9, 9:16, 1:1, 4:5, 4:3 and 21:9 |

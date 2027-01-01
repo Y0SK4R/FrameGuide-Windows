@@ -1,0 +1,551 @@
+use super::*;
+const W: i32 = 380;
+const H: i32 = 510;
+const BG: u32 = 0x211e1d;
+const TILE: u32 = 0x363231;
+const TEXT: u32 = 0xfaf8f7;
+const SOFT: u32 = 0xc6bdb9;
+const BLUE: u32 = 0xe37309;
+const TINT: u32 = 0xffb65f;
+const TRACK: i32 = 164;
+const START: i32 = 122;
+const SLIDERS: [i32; 3] = [326, 366, 406];
+#[derive(Clone, Copy, Default)]
+struct Panel {
+    window: HWND,
+    overlay: HWND,
+    hover: usize,
+    pressed: usize,
+    focus: usize,
+}
+thread_local! {static UI:Cell<Panel>=Cell::default();}
+#[derive(Clone, Copy)]
+struct Area(usize, i32, i32, i32, i32);
+fn areas() -> Vec<Area> {
+    let mut v = vec![Area(1, 254, 17, 64, 32), Area(101, 326, 17, 34, 32)];
+    for i in 0..6 {
+        v.push(Area(20 + i, 20 + i as i32 * 58, 99, 50, 34));
+    }
+    for i in 0..5 {
+        v.push(Area(30 + i, 20 + i as i32 * 69, 181, 64, 46));
+    }
+    for i in 0..10 {
+        v.push(Area(40 + i, 19 + i as i32 * 35, 265, 28, 32));
+    }
+    for (i, y) in SLIDERS.iter().enumerate() {
+        v.push(Area(110 + i, START - 10, *y - 16, TRACK + 20, 32));
+    }
+    v.extend([
+        Area(10, 16, 451, 84, 39),
+        Area(99, 110, 451, 68, 39),
+        Area(102, 244, 451, 116, 39),
+    ]);
+    v
+}
+fn hit(x: i32, y: i32) -> usize {
+    areas()
+        .into_iter()
+        .find(|&Area(_, a, b, w, h)| x >= a && x < a + w && y >= b && y < b + h)
+        .map_or(0, |a| a.0)
+}
+fn slide(id: usize, x: i32) -> usize {
+    let (base, n) = match id {
+        110 => (60, 6),
+        111 => (80, 10),
+        _ => (200, 60),
+    };
+    base + (((x - START).clamp(0, TRACK) * n + TRACK / 2) / TRACK) as usize
+}
+struct Canvas(HDC);
+impl Canvas {
+    unsafe fn block(&self, area: Area, r: i32, color: u32) {
+        let Area(_, x, y, w, h) = area;
+        SetDCBrushColor(self.0, color);
+        RoundRect(self.0, x, y, x + w + 1, y + h + 1, r * 2, r * 2);
+    }
+    unsafe fn text(&self, area: Area, label: &str, px: i32, weight: u32, color: u32, align: u32) {
+        let Area(_, x, y, w, h) = area;
+        let font = CreateFontW(
+            -px,
+            0,
+            0,
+            0,
+            weight as i32,
+            0,
+            0,
+            0,
+            DEFAULT_CHARSET as _,
+            0,
+            0,
+            ANTIALIASED_QUALITY as _,
+            0,
+            wide("Segoe UI").as_ptr(),
+        );
+        let old = SelectObject(self.0, font);
+        SetTextColor(self.0, color);
+        DrawTextW(
+            self.0,
+            wide(label).as_ptr(),
+            -1,
+            &mut RECT {
+                left: x,
+                top: y,
+                right: x + w,
+                bottom: y + h,
+            },
+            DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | align,
+        );
+        SelectObject(self.0, old);
+        DeleteObject(font);
+    }
+    unsafe fn render(&self, mut s: State, ui: Panel) {
+        let dc = self.0;
+        let save = SaveDC(dc);
+        SelectObject(dc, GetStockObject(DC_BRUSH));
+        SelectObject(dc, GetStockObject(NULL_PEN));
+        SetBkMode(dc, TRANSPARENT as _);
+        let fill = |x, y, w, h, r, c| self.block(Area(0, x, y, w, h), r, c);
+        let label = |x, y, w, t: &str| self.text(Area(0, x, y, w, 22), t, 14, 600, TEXT, DT_LEFT);
+        let note = |y, t: &str| self.text(Area(0, 120, y, 240, 22), t, 13, 400, SOFT, DT_RIGHT);
+        fill(0, 0, W, H, 0, BG);
+        let icon = LoadIconW(GetModuleHandleW(null()), APP_ICON);
+        DrawIconEx(dc, 18, 14, icon, 38, 38, 0, null_mut(), DI_NORMAL);
+        self.text(
+            Area(0, 64, 10, 178, 26),
+            "FrameGuide",
+            19,
+            650,
+            TEXT,
+            DT_LEFT,
+        );
+        let (w, h) = if cfg!(test) { (1920, 1080) } else { size() };
+        let [x, y, r, b] = s.frame.bounds(w, h);
+        let status = if !s.excluded {
+            "Check capture settings".to_string()
+        } else if s.unavailable > 0 {
+            format!("{} shortcuts unavailable", s.unavailable)
+        } else {
+            format!("{} × {} px", r - x, b - y)
+        };
+        self.text(Area(0, 65, 33, 185, 20), &status, 12, 400, SOFT, DT_LEFT);
+        fill(20, 63, 340, 1, 0, 0x403c3a);
+        let f = s.frame;
+        let style = f.style;
+        label(20, 72, 90, "Format");
+        note(72, RATIOS[f.ratio].0.split_whitespace().last().unwrap());
+        label(20, 152, 90, "Guides");
+        let hint = if ui.focus != 0 { ui.focus } else { ui.hover };
+        note(
+            152,
+            GRIDS[if (30..35).contains(&hint) {
+                hint - 30
+            } else {
+                f.grid
+            }],
+        );
+        label(20, 238, 110, "Outline color");
+        note(
+            238,
+            COLORS[if (40..50).contains(&hint) {
+                hint - 40
+            } else {
+                style.color
+            }]
+            .0,
+        );
+        fill(20, 435, 340, 1, 0, 0x403c3a);
+        for area in areas() {
+            let Area(id, x, y, w, h) = area;
+            let over = ui.hover == id;
+            let active = ui.pressed == id;
+            let selected = id == 20 + f.ratio || id == 30 + f.grid || id == 102;
+            let tile = if active {
+                0x975016
+            } else if selected {
+                BLUE
+            } else if over {
+                0x4b4642
+            } else {
+                TILE
+            };
+            if ui.focus == id {
+                fill(x - 3, y - 3, w + 6, h + 6, 12, TINT);
+                fill(x - 1, y - 1, w + 2, h + 2, 10, BG);
+            }
+            let button = |t: &str, px, fg| {
+                self.block(area, 10, tile);
+                self.text(area, t, px, 600, fg, DT_CENTER);
+            };
+            match id {
+                1 => button(if s.hidden { "Show" } else { "Hide" }, 13, TEXT),
+                101 => button("×", 22, TEXT),
+                102 => button("Done", 15, TEXT),
+                10 => button("Reset", 14, TEXT),
+                99 => button("Quit", 14, 0xbab4ff),
+                20..=25 => button(
+                    RATIOS[id - 20].0.split_whitespace().next().unwrap(),
+                    14,
+                    TEXT,
+                ),
+                30..=34 => {
+                    self.block(area, 10, tile);
+                    let (a, b) = (x + 14, y + 11);
+                    let ink = if selected { TEXT } else { 0xe4dbd8 };
+                    fill(a, b, 36, 24, 4, ink);
+                    fill(a + 2, b + 2, 32, 20, 2, tile);
+                    if id == 32 {
+                        self.text(area, "φ", 18, 600, ink, DT_CENTER);
+                    } else {
+                        for &p in (Frame {
+                            grid: id - 30,
+                            ..Default::default()
+                        })
+                        .lines()
+                        {
+                            fill(a + 36 * p / 10000, b, 1, 24, 0, ink);
+                            fill(a, b + 24 * p / 10000, 36, 1, 0, ink);
+                        }
+                    }
+                }
+                40..=49 => {
+                    let chosen = id == 40 + style.color;
+                    if chosen || over {
+                        fill(x - 1, y + 1, 30, 30, 15, if chosen { TINT } else { SOFT });
+                        fill(x + 1, y + 3, 26, 26, 13, BG);
+                    }
+                    fill(x + 3, y + 5, 22, 22, 11, COLORS[id - 40].1);
+                }
+                110..=112 => {
+                    let i = id - 110;
+                    let cy = SLIDERS[i];
+                    let (pos, n, value) = match i {
+                        0 => (style.width as i32, 6, format!("{} px", WIDTHS[style.width])),
+                        1 => (
+                            style.opacity as i32,
+                            10,
+                            format!("{}%", OPACITY[style.opacity]),
+                        ),
+                        _ => (f.zoom / 5, 60, format!("{}%", 100 + f.zoom)),
+                    };
+                    label(20, cy - 11, 92, ["Thickness", "Opacity", "Zoom"][i]);
+                    let p = (TRACK * pos + n / 2) / n;
+                    fill(START, cy - 3, TRACK, 6, 3, 0x514b47);
+                    if p > 0 {
+                        fill(START, cy - 3, p, 6, 3, 0xff890f);
+                    }
+                    let rad = if over || active { 10 } else { 8 };
+                    fill(START + p - rad, cy - rad, 2 * rad, 2 * rad, rad, TEXT);
+                    self.text(
+                        Area(0, 301, cy - 13, 59, 26),
+                        &value,
+                        14,
+                        600,
+                        TEXT,
+                        DT_RIGHT,
+                    );
+                }
+                _ => {}
+            }
+        }
+
+        RestoreDC(dc, save);
+    }
+}
+
+unsafe fn surface(width: i32, height: i32, ui: Panel, mut output: impl FnMut(HDC)) {
+    let display = GetDC(null_mut());
+    let dc = CreateCompatibleDC(display);
+    let bmp = CreateCompatibleBitmap(display, width * 2, height * 2);
+    let result = CreateCompatibleDC(display);
+    let small = CreateCompatibleBitmap(display, width, height);
+    let prev = SelectObject(result, small);
+    ReleaseDC(null_mut(), display);
+    let old = SelectObject(dc, bmp);
+    let saved = SaveDC(dc);
+    SetMapMode(dc, MM_ANISOTROPIC);
+    SetWindowExtEx(dc, W, H, null_mut());
+    SetViewportExtEx(dc, width * 2, height * 2, null_mut());
+    Canvas(dc).render(STATE.get(), ui);
+    RestoreDC(dc, saved);
+    SetStretchBltMode(result, HALFTONE);
+    SetBrushOrgEx(result, 0, 0, null_mut());
+    StretchBlt(
+        result,
+        0,
+        0,
+        width,
+        height,
+        dc,
+        0,
+        0,
+        width * 2,
+        height * 2,
+        SRCCOPY,
+    );
+    output(result);
+    SelectObject(result, prev);
+    DeleteObject(small);
+    DeleteDC(result);
+    SelectObject(dc, old);
+    DeleteObject(bmp);
+    DeleteDC(dc);
+}
+pub unsafe fn above_overlay() -> HWND {
+    let win = UI.get().window;
+    if !win.is_null() && IsWindowVisible(win) != 0 {
+        win
+    } else {
+        HWND_TOPMOST
+    }
+}
+pub unsafe fn refresh() {
+    let win = UI.get().window;
+    if !win.is_null() {
+        InvalidateRect(win, null(), 0);
+    }
+}
+unsafe fn close(win: HWND) {
+    ShowWindow(win, SW_HIDE);
+    UI.set(Panel {
+        window: win,
+        overlay: UI.get().overlay,
+        ..Default::default()
+    });
+}
+unsafe fn choose(win: HWND, id: usize) {
+    if id == 101 || id == 102 {
+        close(win);
+    } else if id != 0 {
+        action(UI.get().overlay, id);
+    }
+}
+unsafe fn resize(win: HWND) {
+    let dpi = GetDpiForWindow(win) as i32;
+    let mut work = RECT::default();
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, (&mut work as *mut RECT).cast(), 0);
+    let scale = dpi
+        .min((work.bottom - work.top - 12) * 96 / H)
+        .min((work.right - work.left - 12) * 96 / W)
+        .max(48);
+    let (w, h) = (W * scale / 96, H * scale / 96);
+    let mut pt = POINT::default();
+    GetCursorPos(&mut pt);
+    let x = (pt.x - w / 2).clamp(work.left, (work.right - w).max(work.left));
+    let y = (pt.y - 32).clamp(work.top, (work.bottom - h).max(work.top));
+    SetWindowPos(win, HWND_TOPMOST, x, y, w, h, SWP_NOACTIVATE);
+    let radius = 40 * scale / 96;
+    SetWindowRgn(
+        win,
+        CreateRoundRectRgn(0, 0, w + 1, h + 1, radius, radius),
+        1,
+    );
+}
+pub unsafe fn menu(overlay: HWND) {
+    let mut win = UI.get().window;
+    if win.is_null() {
+        let name = wide("FrameGuide.Panel");
+        let wc = WNDCLASSW {
+            hInstance: GetModuleHandleW(null()),
+            lpszClassName: name.as_ptr(),
+            lpfnWndProc: Some(events),
+            hCursor: LoadCursorW(null_mut(), IDC_ARROW),
+            style: CS_DROPSHADOW,
+            ..Default::default()
+        };
+        RegisterClassW(&wc);
+        win = CreateWindowExW(
+            WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            name.as_ptr(),
+            wide("FrameGuide").as_ptr(),
+            WS_POPUP,
+            0,
+            0,
+            W,
+            H,
+            null_mut(),
+            null_mut(),
+            wc.hInstance,
+            null(),
+        );
+        if win.is_null() {
+            return;
+        }
+        UI.set(Panel {
+            window: win,
+            overlay,
+            ..Default::default()
+        });
+        SetWindowDisplayAffinity(win, WDA_EXCLUDEFROMCAPTURE);
+    }
+    if IsWindowVisible(win) != 0 {
+        close(win);
+        return;
+    }
+    resize(win);
+    ShowWindow(win, SW_SHOW);
+    SetForegroundWindow(win);
+    SetFocus(win);
+    refresh();
+}
+unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    let mut ui = UI.get();
+    let mut rc = RECT::default();
+    GetClientRect(win, &mut rc);
+    let (w, h) = (rc.right.max(1), rc.bottom.max(1));
+    let (x, y) = (
+        (lp as i16 as i32) * W / w,
+        ((lp >> 16) as i16 as i32) * H / h,
+    );
+    match msg {
+        WM_PAINT => {
+            let mut ps = PAINTSTRUCT::default();
+            let dc = BeginPaint(win, &mut ps);
+            surface(w, h, ui, |mem| {
+                BitBlt(dc, 0, 0, w, h, mem, 0, 0, SRCCOPY);
+            });
+            EndPaint(win, &ps);
+        }
+        WM_CLOSE => close(win),
+        0x02a3 => {
+            // WM_MOUSELEAVE
+            ui.hover = 0;
+            UI.set(ui);
+            refresh();
+        }
+        WM_MOUSEMOVE | WM_LBUTTONDOWN | WM_LBUTTONUP => {
+            let id = hit(x, y);
+            let old = ui;
+            if id != 0 && ui.hover == 0 {
+                let mut track = TRACKMOUSEEVENT {
+                    cbSize: std::mem::size_of::<TRACKMOUSEEVENT>() as u32,
+                    dwFlags: TME_LEAVE,
+                    hwndTrack: win,
+                    dwHoverTime: 0,
+                };
+                TrackMouseEvent(&mut track);
+            }
+            ui.hover = id;
+            if msg == WM_LBUTTONDOWN {
+                if y < 64 && id == 0 {
+                    return DefWindowProcW(
+                        win,
+                        WM_NCLBUTTONDOWN,
+                        HTCAPTION as _,
+                        GetMessagePos() as isize,
+                    );
+                }
+                ui.focus = 0;
+                ui.pressed = id;
+                SetCapture(win);
+            }
+            if msg == WM_LBUTTONUP {
+                ui.pressed = 0;
+            }
+            UI.set(ui);
+            if msg == WM_LBUTTONUP {
+                ReleaseCapture();
+                if old.pressed == id && id < 110 {
+                    choose(win, id);
+                }
+            } else if ui.pressed >= 110 {
+                let f = STATE.get().frame;
+                let next = slide(ui.pressed, x);
+                if next != 60 + f.style.width
+                    && next != 80 + f.style.opacity
+                    && next != 200 + f.zoom as usize / 5
+                {
+                    choose(win, next);
+                }
+            }
+            if old.hover != id || msg != WM_MOUSEMOVE {
+                refresh();
+            }
+            if id != 0 {
+                SetCursor(LoadCursorW(null_mut(), IDC_HAND));
+            }
+        }
+        WM_CAPTURECHANGED => {
+            ui.pressed = 0;
+            UI.set(ui);
+            refresh();
+        }
+        WM_KEYDOWN => match wp as u16 {
+            VK_ESCAPE => close(win),
+            VK_TAB => {
+                let all = areas();
+                let n = all.len();
+                let back = GetKeyState(VK_SHIFT as i32) < 0;
+                let i = all.iter().position(|a| a.0 == ui.focus).map_or(
+                    if back { n - 1 } else { 0 },
+                    |i| {
+                        if back { (i + n - 1) % n } else { (i + 1) % n }
+                    },
+                );
+                ui.focus = all[i].0;
+                UI.set(ui);
+                refresh();
+            }
+            VK_SPACE | VK_RETURN if ui.focus < 110 => choose(win, ui.focus),
+            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN => {
+                let f = STATE.get().frame;
+                let d = if wp as u16 == VK_LEFT || wp as u16 == VK_DOWN {
+                    -1
+                } else {
+                    1
+                };
+                let id = match ui.focus {
+                    110 => 60 + (f.style.width as i32 + d).clamp(0, 6),
+                    111 => 80 + (f.style.opacity as i32 + d).clamp(0, 10),
+                    112 => {
+                        if d == 1 {
+                            4
+                        } else {
+                            5
+                        }
+                    }
+                    _ => match wp as u16 {
+                        VK_LEFT => 6,
+                        VK_RIGHT => 7,
+                        VK_UP => 8,
+                        _ => 9,
+                    },
+                };
+                choose(win, id as usize);
+            }
+            _ => {}
+        },
+        _ => return DefWindowProcW(win, msg, wp, lp),
+    }
+    0
+}
+#[test]
+fn controls() {
+    for Area(id, x, y, w, h) in areas() {
+        assert_eq!(hit(x + w / 2, y + h / 2), id);
+    }
+    for (id, low, high) in [(110, 60, 66), (111, 80, 90), (112, 200, 260)] {
+        assert_eq!(slide(id, -100), low);
+        assert_eq!(slide(id, 500), high);
+    }
+}
+#[test]
+fn preview() {
+    unsafe {
+        STATE.set(State {
+            excluded: true,
+            ..Default::default()
+        });
+        surface(W, H, Panel::default(), |dc| {
+            assert_eq!(GetPixel(dc, 33, 281), 0xffffff);
+            if std::env::var_os("FRAMEGUIDE_PREVIEW").is_some() {
+                let mut bytes = Vec::new();
+                for y in 0..H {
+                    for x in 0..W {
+                        bytes.extend_from_slice(&GetPixel(dc, x, y).to_le_bytes()[..3]);
+                    }
+                }
+                std::fs::write("target/panel.rgb", bytes).unwrap();
+            }
+        });
+    }
+}

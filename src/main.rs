@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 #![allow(unsafe_op_in_unsafe_fn)]
 mod frame;
+mod panel;
+use panel::menu;
 mod style;
 use frame::*;
 use std::{
@@ -40,7 +42,6 @@ struct State {
     hidden: bool,
     excluded: bool,
     unavailable: u32,
-    menu_open: bool,
 }
 thread_local! {static STATE:Cell<State>=Cell::default();}
 fn wide(s: &str) -> Vec<u16> {
@@ -158,143 +159,6 @@ fn offscreen_guides() {
         DeleteDC(dc);
     }
 }
-unsafe fn options(
-    m: HMENU,
-    title: &str,
-    base: usize,
-    current: usize,
-    labels: impl Iterator<Item = String>,
-) {
-    let sub = CreatePopupMenu();
-    for (i, label) in labels.enumerate() {
-        let flags = if i == current { MF_CHECKED } else { MF_STRING };
-        AppendMenuW(sub, flags, base + i, wide(&label).as_ptr());
-    }
-    AppendMenuW(m, MF_POPUP, sub as usize, wide(title).as_ptr());
-}
-unsafe fn menu(hwnd: HWND) {
-    let mut s = STATE.get();
-    if s.menu_open {
-        return;
-    }
-    s.menu_open = true;
-    STATE.set(s);
-    let m = CreatePopupMenu();
-    let item = |id: usize, label: &str, checked: bool| {
-        let flags = if id == 0 {
-            MF_GRAYED
-        } else if checked {
-            MF_CHECKED
-        } else {
-            MF_STRING
-        };
-        AppendMenuW(m, flags, id, wide(label).as_ptr());
-    };
-    let sep = || {
-        AppendMenuW(m, MF_SEPARATOR, 0, null());
-    };
-    let (w, h) = size();
-    let [x, y, r, b] = s.frame.bounds(w, h);
-    item(
-        0,
-        &format!(
-            "FrameGuide     {} × {}     {}%",
-            r - x,
-            b - y,
-            100 + s.frame.zoom
-        ),
-        false,
-    );
-    item(
-        0,
-        &format!(
-            "OBS crop    L {}    T {}    R {}    B {}",
-            x,
-            y,
-            w - r,
-            h - b
-        ),
-        false,
-    );
-    if !s.excluded {
-        item(0, "Capture exclusion unavailable", false);
-    }
-    if s.unavailable != 0 {
-        item(
-            0,
-            &format!("{} shortcuts already in use", s.unavailable),
-            false,
-        );
-    }
-    sep();
-    item(
-        1,
-        if s.hidden {
-            "Show guides\tCtrl+Alt+F"
-        } else {
-            "Hide guides\tCtrl+Alt+F"
-        },
-        false,
-    );
-    item(12, "Outline only\tCtrl+Alt+O", s.frame.grid == 4);
-    let style = s.frame.style;
-    options(
-        m,
-        &format!("Outline color     {}", COLORS[style.color].0),
-        40,
-        style.color,
-        COLORS.iter().map(|c| c.0.to_string()),
-    );
-    options(
-        m,
-        &format!("Thickness     {} px", WIDTHS[style.width]),
-        60,
-        style.width,
-        WIDTHS.iter().map(|n| format!("{n} px")),
-    );
-    options(
-        m,
-        &format!("Overlay opacity     {}%", OPACITY[style.opacity]),
-        80,
-        style.opacity,
-        OPACITY.iter().map(|n| format!("{n}%")),
-    );
-    sep();
-    for (i, (label, _, _)) in RATIOS.iter().enumerate() {
-        item(20 + i, label, i == s.frame.ratio);
-    }
-    sep();
-    for (i, label) in GRIDS[..4].iter().enumerate() {
-        item(30 + i, label, i == s.frame.grid);
-    }
-    sep();
-    item(4, "Zoom in\tCtrl+Alt+Plus", false);
-    item(5, "Zoom out\tCtrl+Alt+Minus", false);
-    item(0, "Move frame\tCtrl+Alt+Arrows", false);
-    item(10, "Reset position and zoom\tCtrl+Alt+0", false);
-    sep();
-    item(99, "Quit FrameGuide", false);
-    let mut pt = POINT::default();
-    GetCursorPos(&mut pt);
-    SetForegroundWindow(hwnd);
-    let id = TrackPopupMenu(
-        m,
-        TPM_RETURNCMD | TPM_RIGHTBUTTON,
-        pt.x,
-        pt.y,
-        0,
-        hwnd,
-        null(),
-    );
-    DestroyMenu(m);
-    PostMessageW(hwnd, WM_NULL, 0, 0);
-    let mut current = STATE.get();
-    current.menu_open = false;
-    STATE.set(current);
-    if id != 0 {
-        action(hwnd, id as usize);
-    }
-}
 unsafe fn action(hwnd: HWND, id: usize) {
     let mut s = STATE.get();
     let before = s.frame;
@@ -321,6 +185,7 @@ unsafe fn action(hwnd: HWND, id: usize) {
         80..=90 => f.style.opacity = id - 80,
         20..=25 => f.ratio = id - 20,
         30..=34 => f.grid = id - 30,
+        200..=260 => f.zoom = (id as i32 - 200) * 5,
         99 => {
             DestroyWindow(hwnd);
             return;
@@ -336,6 +201,7 @@ unsafe fn action(hwnd: HWND, id: usize) {
     let (w, h) = size();
     f.bounds(w, h);
     STATE.set(s);
+    panel::refresh();
     if before.style.opacity != s.frame.style.opacity {
         SetLayeredWindowAttributes(hwnd, KEY, s.frame.style.alpha(), LWA_COLORKEY | LWA_ALPHA);
     }
@@ -344,7 +210,7 @@ unsafe fn action(hwnd: HWND, id: usize) {
     } else {
         SetWindowPos(
             hwnd,
-            HWND_TOPMOST,
+            panel::above_overlay(),
             0,
             0,
             w,
