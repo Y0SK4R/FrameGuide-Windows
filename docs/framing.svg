@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="260" viewBox="0 0 960 260">
+<title>Three ways to frame the same landscape</title>
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#145aac"/><stop offset=".6" stop-color="#fcba89"/><stop offset="1" stop-color="#fa8177"/></linearGradient>
+<g id="scene">
+<rect width="288" height="162" fill="url(#sky)"/>
+<circle cx="186" cy="58" r="17" fill="#fff2cc"/>
+<path fill="#94678a" d="M0 72l50-26 78 48 33-20 31 12 60-37 36 16v97H0Z"/>
+<path fill="#414775" d="M0 46l81 44 45 10 38-6 36 6 88-36v98H0Z"/>
+<path fill="#7183ae" d="M0 105h288v57H0Z"/>
+<path stroke="#ffc398" stroke-width="2" d="M163 109h47m-40 5h33m-29 6h27m-23 7h15"/>
+<path fill="#152746" d="M0 87l100 35 27 6-45 5 96 29H0Zm288 24-81 20-10 10-50 21h141Z"/>
+<path stroke="#cedffc" stroke-width="3" d="M10 149h49m-49-6h30"/>
+</g>
+<g id="grid" fill="none" stroke="#fff" stroke-width="1.3" vector-effect="non-scaling-stroke">
+<rect width="288" height="162"/><path d="M96 0v162M192 0v162M0 54h288M0 108h288"/>
+<path d="M0 16V0h16m256 0h16v16m0 130v16h-16m-256 0H0v-16" stroke="#5dcfff" stroke-width="5"/>
+</g>
+</defs>
+<rect width="960" height="260" rx="16" fill="#101929"/>
+<g font-family="Segoe UI,Arial,sans-serif" font-size="17" font-weight="600" fill="#eef5ff" text-anchor="middle">
+<g transform="translate(20 24)"><use href="#scene"/><use href="#grid"/><text x="144" y="202">16:9 · Full frame</text></g>
+<g transform="translate(336 24)"><use href="#scene"/><use href="#grid" transform="translate(129 1) scale(.3125 .98765)"/><text x="144" y="202">9:16 · Vertical crop</text></g>
+<g transform="translate(652 24)"><use href="#scene"/><use href="#grid" transform="translate(58 17) scale(.66667)"/><text x="144" y="202">16:9 · HUD out of frame</text></g>
+</g></svg>
