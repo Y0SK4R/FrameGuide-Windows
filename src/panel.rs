@@ -12,6 +12,7 @@ const START: i32 = 122;
 const SLIDERS: [i32; 3] = [378, 418, 458];
 #[derive(Clone, Copy, Default)]
 struct Panel {
+    shortcuts: bool,
     window: HWND,
     overlay: HWND,
     hover: usize,
@@ -22,6 +23,13 @@ thread_local! {static UI:Cell<Panel>=Cell::default();}
 #[derive(Clone, Copy)]
 struct Area(usize, i32, i32, i32, i32);
 fn areas() -> Vec<Area> {
+    if UI.get().shortcuts {
+        let mut list: Vec<_> = (0..12)
+            .map(|i| Area(50 + i, 18, 76 + 36 * i as i32, 344, 32))
+            .collect();
+        list.extend([Area(105, 18, 545, 154, 38), Area(106, 256, 545, 106, 38)]);
+        return list;
+    }
     let mut v = vec![Area(1, 254, 17, 64, 32), Area(101, 326, 17, 34, 32)];
     for i in 0..6 {
         v.push(Area(20 + i, 20 + i as i32 * 58, 99, 50, 34));
@@ -43,9 +51,10 @@ fn areas() -> Vec<Area> {
     }
     v.extend([
         Area(103, 18, 490, 344, 34),
-        Area(10, 16, 541, 84, 39),
-        Area(99, 110, 541, 68, 39),
-        Area(102, 244, 541, 116, 39),
+        Area(104, 18, 541, 101, 39),
+        Area(10, 126, 541, 70, 39),
+        Area(99, 203, 541, 60, 39),
+        Area(102, 270, 541, 92, 39),
     ]);
     v
 }
@@ -115,6 +124,103 @@ impl Canvas {
         let label = |x, y, w, t: &str| self.text(Area(0, x, y, w, 22), t, 14, 600, TEXT, DT_LEFT);
         let note = |y, t: &str| self.text(Area(0, 120, y, 240, 22), t, 13, 400, SOFT, DT_RIGHT);
         fill(0, 0, W, H, 0, BG);
+        let config = keys::CONFIG.get();
+        let unavailable = config.failed.iter().filter(|v| **v).count();
+        if ui.shortcuts {
+            self.text(
+                Area(0, 20, 12, 340, 30),
+                "Keyboard shortcuts",
+                20,
+                650,
+                TEXT,
+                DT_LEFT,
+            );
+            self.text(
+                Area(0, 20, 41, 344, 22),
+                if config.editing.is_some() {
+                    "Press keys · Delete to clear · Esc to cancel"
+                } else {
+                    "Select an action to change its global shortcut."
+                },
+                13,
+                400,
+                SOFT,
+                DT_LEFT,
+            );
+            for area in areas() {
+                let Area(id, x, y, w, h) = area;
+                let focus = ui.focus == id;
+                let hot = ui.hover == id || ui.pressed == id;
+                if focus {
+                    fill(x - 2, y - 2, w + 4, h + 4, 10, TINT);
+                }
+                let editing = config.editing.map(|i| i + 50) == Some(id);
+                self.block(
+                    area,
+                    8,
+                    if editing || id == 106 {
+                        BLUE
+                    } else if hot {
+                        0x494440
+                    } else {
+                        TILE
+                    },
+                );
+                if id >= 105 {
+                    self.text(
+                        area,
+                        if id == 105 {
+                            "Restore defaults"
+                        } else {
+                            "Back"
+                        },
+                        14,
+                        600,
+                        TEXT,
+                        DT_CENTER,
+                    );
+                } else {
+                    let i = id - 50;
+                    self.text(
+                        Area(0, x + 10, y, 145, h),
+                        keys::LABELS[i],
+                        13,
+                        600,
+                        TEXT,
+                        DT_LEFT,
+                    );
+                    let key = if editing {
+                        "Press keys…".to_string()
+                    } else {
+                        config.map[i].label()
+                    };
+                    self.text(
+                        Area(0, x + 146, y, w - 156, h),
+                        &key,
+                        13,
+                        500,
+                        if config.failed[i] {
+                            0x9595ff
+                        } else if editing {
+                            TEXT
+                        } else {
+                            TINT
+                        },
+                        DT_RIGHT,
+                    );
+                }
+            }
+            let msg = if keys::LABELS.contains(&config.notice) {
+                format!("Already used by {}", config.notice)
+            } else if config.notice.is_empty() && unavailable > 0 {
+                "Red shortcuts are unavailable.".into()
+            } else {
+                config.notice.to_string()
+            };
+            self.text(Area(0, 15, 508, 350, 30), &msg, 13, 500, TEXT, DT_CENTER);
+            RestoreDC(dc, save);
+            return;
+        }
         let icon = LoadIconW(GetModuleHandleW(null()), APP_ICON);
         DrawIconEx(dc, 18, 14, icon, 38, 38, 0, null_mut(), DI_NORMAL);
         self.text(
@@ -129,8 +235,8 @@ impl Canvas {
         let [x, y, r, b] = s.frame.bounds(w, h);
         let status = if !s.excluded {
             "Check capture settings".to_string()
-        } else if s.unavailable > 0 {
-            format!("{} shortcuts unavailable", s.unavailable)
+        } else if unavailable > 0 {
+            format!("{} shortcuts unavailable", unavailable)
         } else {
             format!("{} × {} px", r - x, b - y)
         };
@@ -203,6 +309,7 @@ impl Canvas {
                     fill(if on { 338 } else { 318 }, 498, 18, 18, 9, TEXT);
                 }
                 102 => button("Done", 15, TEXT),
+                104 => button("Shortcuts", 14, TEXT),
                 10 => button("Reset", 14, TEXT),
                 99 => button("Quit", 14, 0xbab4ff),
                 20..=25 => button(
@@ -335,6 +442,7 @@ pub unsafe fn refresh() {
     }
 }
 unsafe fn close(win: HWND) {
+    keys::listen(None);
     ShowWindow(win, SW_MINIMIZE);
     UI.set(Panel {
         window: win,
@@ -343,6 +451,29 @@ unsafe fn close(win: HWND) {
     });
 }
 unsafe fn choose(win: HWND, id: usize) {
+    let mut ui = UI.get();
+    match id {
+        104 | 106 => {
+            keys::listen(None);
+            ui.shortcuts = id == 104;
+            ui.hover = 0;
+            ui.focus = 0;
+            UI.set(ui);
+            refresh();
+            return;
+        }
+        50..=61 => {
+            keys::listen(Some(id - 50));
+            refresh();
+            return;
+        }
+        105 => {
+            keys::reset(ui.overlay);
+            refresh();
+            return;
+        }
+        _ => {}
+    }
     if id == 101 || id == 102 {
         close(win);
     } else if id != 0 {
@@ -503,7 +634,17 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
             UI.set(ui);
             refresh();
         }
+        WM_KILLFOCUS if ui.shortcuts => {
+            keys::listen(None);
+            refresh();
+        }
+        WM_KEYDOWN | WM_SYSKEYDOWN if ui.shortcuts && keys::CONFIG.get().editing.is_some() => {
+            if lp & (1 << 30) == 0 {
+                keys::capture(ui.overlay, wp as u16);
+            }
+        }
         WM_KEYDOWN => match wp as u16 {
+            VK_ESCAPE if ui.shortcuts => choose(win, 106),
             VK_ESCAPE => close(win),
             VK_TAB => {
                 let all = areas();
@@ -519,8 +660,8 @@ unsafe extern "system" fn events(win: HWND, msg: u32, wp: WPARAM, lp: LPARAM) ->
                 UI.set(ui);
                 refresh();
             }
-            VK_SPACE | VK_RETURN if ui.focus < 110 => choose(win, ui.focus),
-            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN => {
+            VK_SPACE | VK_RETURN if ui.focus < 110 && lp & (1 << 30) == 0 => choose(win, ui.focus),
+            VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN if !ui.shortcuts => {
                 let f = STATE.get().frame;
                 let d = if wp as u16 == VK_LEFT || wp as u16 == VK_DOWN {
                     -1
@@ -569,17 +710,37 @@ fn preview() {
             excluded: true,
             ..Default::default()
         });
-        surface(W, H, Panel::default(), |dc| {
-            assert_eq!(GetPixel(dc, 33, 333), 0xffffff);
-            if std::env::var_os("FRAMEGUIDE_PREVIEW").is_some() {
-                let mut bytes = Vec::new();
-                for y in 0..H {
-                    for x in 0..W {
-                        bytes.extend_from_slice(&GetPixel(dc, x, y).to_le_bytes()[..3]);
-                    }
-                }
-                std::fs::write("target/panel.rgb", bytes).unwrap();
+        for shortcuts in [false, true] {
+            UI.set(Panel {
+                shortcuts,
+                ..Default::default()
+            });
+            for Area(id, x, y, w, h) in areas() {
+                assert_eq!(hit(x + w / 2, y + h / 2), id);
             }
-        });
+            surface(W, H, UI.get(), |dc| {
+                if !shortcuts {
+                    assert_eq!(GetPixel(dc, 33, 333), 0xffffff);
+                }
+                if std::env::var_os("FRAMEGUIDE_PREVIEW").is_some() {
+                    let mut bytes = Vec::new();
+                    for y in 0..H {
+                        for x in 0..W {
+                            bytes.extend_from_slice(&GetPixel(dc, x, y).to_le_bytes()[..3]);
+                        }
+                    }
+                    std::fs::write(
+                        if shortcuts {
+                            "target/shortcuts.rgb"
+                        } else {
+                            "target/panel.rgb"
+                        },
+                        bytes,
+                    )
+                    .unwrap();
+                }
+            });
+        }
+        UI.set(Panel::default());
     }
 }

@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 #![allow(unsafe_op_in_unsafe_fn)]
 mod frame;
+mod keys;
 mod panel;
 use panel::menu;
 mod style;
@@ -44,7 +45,6 @@ struct State {
     frame: Frame,
     hidden: bool,
     excluded: bool,
-    unavailable: u32,
 }
 thread_local! {static STATE:Cell<State>=Cell::default();}
 fn wide(s: &str) -> Vec<u16> {
@@ -270,14 +270,21 @@ unsafe fn tray(hwnd: HWND, op: u32) -> bool {
         hIcon: LoadIconW(GetModuleHandleW(null()), APP_ICON),
         ..Default::default()
     };
-    let tip = wide("FrameGuide  •  Ctrl+Alt+M");
+    let tip = wide("FrameGuide");
     data.szTip[..tip.len()].copy_from_slice(&tip);
     Shell_NotifyIconW(op, &data) != 0
 }
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_PAINT => paint(hwnd),
-        WM_HOTKEY => action(hwnd, wp),
+        WM_HOTKEY if (1..=12).contains(&wp) => {
+            let config = keys::CONFIG.get();
+            if config.editing.is_some() {
+                keys::assign(hwnd, config.map[wp - 1]);
+            } else {
+                action(hwnd, wp);
+            }
+        }
         WM_DISPLAYCHANGE => action(hwnd, 0),
         msg if msg != 0 && msg == STATE.get().taskbar_created => {
             let mut s = STATE.get();
@@ -341,7 +348,7 @@ fn main() {
             );
             return;
         }
-        let mut s = State {
+        let s = State {
             tray_off,
             tray_failed: !tray_off && !tray(hwnd, NIM_ADD),
             taskbar_created: RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
@@ -353,22 +360,7 @@ fn main() {
             excluded: SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0,
             ..Default::default()
         };
-        for (i, key) in KEYS.iter().enumerate() {
-            let repeat = if (3..=8).contains(&i) {
-                0
-            } else {
-                MOD_NOREPEAT
-            };
-            if RegisterHotKey(
-                hwnd,
-                i as i32 + 1,
-                MOD_CONTROL | MOD_ALT | repeat,
-                *key as u32,
-            ) == 0
-            {
-                s.unavailable += 1;
-            }
-        }
+        keys::load(hwnd);
         STATE.set(s);
         action(hwnd, 0);
         PostMessageW(hwnd, TRAY, 0, WM_LBUTTONUP as isize);
