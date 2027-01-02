@@ -14,33 +14,52 @@ impl Tween {
         if t >= 1. {
             return self.to;
         }
-        // Critically damped response, normalized to finish at the target.
-        let k = 7.0 * t;
-        self.from + (self.to - self.from) * (1. - (1. + k) * (-k).exp()) / (1. - 8. * (-7f32).exp())
+        self.from + (self.to - self.from) * (1. - (1. - t).powi(5))
     }
 }
-thread_local! {static TRACKS:std::cell::RefCell<[Option<Tween>;128]>=const{std::cell::RefCell::new([None;128])};}
+thread_local! {static TRACKS:std::cell::RefCell<[Option<Tween>;256]>=const{std::cell::RefCell::new([None;256])};}
+thread_local! {
+    static FRAME_TIME:Cell<Instant>=Cell::new(Instant::now());
+    static RUNNING:Cell<bool>=const{Cell::new(false)};
+}
+pub fn begin_frame() {
+    FRAME_TIME.set(Instant::now());
+}
+pub fn pressure_amount(id: usize, pressed: bool) -> f32 {
+    if pressed { 2. } else { value(128 + id, 0.) }
+}
+pub fn pressure(id: usize, pressed: bool) -> i32 {
+    pressure_amount(id, pressed).round() as i32
+}
 pub fn value(id: usize, fallback: f32) -> f32 {
-    TRACKS.with_borrow(|t| t[id].map_or(fallback, |t| t.sample(Instant::now())))
+    TRACKS.with_borrow(|t| t[id].map_or(fallback, |t| t.sample(FRAME_TIME.get())))
+}
+pub fn cancel(id: usize) {
+    TRACKS.with_borrow_mut(|t| t[id] = None);
+}
+pub fn running() -> bool {
+    RUNNING.get()
 }
 pub unsafe fn stop(win: HWND) {
-    if !win.is_null() {
+    redraw::release();
+    if RUNNING.replace(false) && !win.is_null() {
         KillTimer(win, TIMER);
     }
     TRACKS.with_borrow_mut(|t| t.fill(None));
 }
 pub unsafe fn animate(win: HWND, id: usize, from: f32, to: f32, ms: f32) {
-    if win.is_null() || IsIconic(win) != 0 {
+    if settings::reduce_motion() || win.is_null() || IsIconic(win) != 0 {
         return;
     }
     let mut enabled = 0i32;
-    if SystemParametersInfoW(
-        SPI_GETCLIENTAREAANIMATION,
-        0,
-        (&mut enabled as *mut i32).cast(),
-        0,
-    ) == 0
-        || enabled == 0
+    if !RUNNING.get()
+        && (SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            (&mut enabled as *mut i32).cast(),
+            0,
+        ) == 0
+            || enabled == 0)
     {
         stop(win);
         return;
@@ -55,13 +74,21 @@ pub unsafe fn animate(win: HWND, id: usize, from: f32, to: f32, ms: f32) {
             duration: ms / 1000.,
         });
     });
-    if SetTimer(win, TIMER, 16, None) == 0 {
+    // Starting another tween must not postpone the next frame.
+    if !RUNNING.replace(true) && SetTimer(win, TIMER, 15, None) == 0 {
         stop(win);
     }
 }
 pub unsafe fn tick(win: HWND) {
     let now = Instant::now();
     let active = TRACKS.with_borrow_mut(|t| {
+        // Include the last frame of each tween before retiring its slot.
+        redraw::invalidate(
+            t.iter()
+                .enumerate()
+                .filter_map(|(i, t)| t.is_some().then_some(i)),
+            false,
+        );
         for slot in t.iter_mut() {
             if slot.is_some_and(|v| now.duration_since(v.start).as_secs_f32() >= v.duration) {
                 *slot = None;
@@ -69,10 +96,15 @@ pub unsafe fn tick(win: HWND) {
         }
         t.iter().any(Option::is_some)
     });
-    if !active || IsIconic(win) != 0 {
+    if IsIconic(win) != 0 {
         stop(win);
+    } else if !active && RUNNING.replace(false) {
+        KillTimer(win, TIMER);
+        // A page switch can retire a tween whose control no longer exists.
+        if UI.get().pressed < 110 && GetUpdateRect(win, null_mut(), 0) == 0 {
+            redraw::release();
+        }
     }
-    refresh();
 }
 pub fn mix(a: u32, b: u32, t: f32) -> u32 {
     [0, 8, 16]

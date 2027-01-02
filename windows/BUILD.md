@@ -1,5 +1,17 @@
 # Windows packages
 
+The standard build produces the x64 app. For an x86 package, use the Rust `i686-pc-windows-msvc` target with the MSVC x86 libraries. Run these commands after creating `target/dist`.
+
+```powershell
+cargo test --locked --target i686-pc-windows-msvc
+cargo clippy --locked --target i686-pc-windows-msvc --all-targets -- -D warnings
+cargo build --release --locked --target i686-pc-windows-msvc
+Copy-Item target/i686-pc-windows-msvc/release/frameguide.exe target/dist/FrameGuide-x86.exe
+makensis /V2 /DFRAMEGUIDE_X86 windows/setup.nsi
+```
+
+This produces `FrameGuide-Setup-x86.exe`. NSIS uses a 32-bit installer launcher for both packages. Verify the architecture of the embedded app.
+
 Build on Windows x64 with Rust MSVC, the Windows SDK, and NSIS 3.11. From the repository root run the following in PowerShell with makensis on PATH.
 
 ```powershell

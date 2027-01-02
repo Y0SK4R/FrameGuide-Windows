@@ -1,6 +1,6 @@
 [package]
 name = "frameguide"
-version = "1.0.1"
+version = "1.5.0"
 edition = "2024"
 license = "GPL-3.0-only"
 
@@ -8,7 +8,7 @@ license = "GPL-3.0-only"
 windows-sys = { version = "0.61.2", features = [
  "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_UI_WindowsAndMessaging",
  "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_LibraryLoader",
- "Win32_UI_HiDpi"
+ "Win32_UI_HiDpi", "Win32_Graphics_Dwm", "Win32_Graphics_GdiPlus"
 ] }
 
 [profile.release]

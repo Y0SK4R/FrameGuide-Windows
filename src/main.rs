@@ -191,7 +191,17 @@ fn offscreen_guides() {
         DeleteDC(dc);
     }
 }
+thread_local! { static STYLE_PENDING:Cell<bool>=const{Cell::new(false)}; }
+fn flush_style() {
+    if STYLE_PENDING.replace(false) {
+        let s = STATE.get();
+        s.frame.style.save(s.frame.grid, s.tray_off);
+    }
+}
 unsafe fn action(hwnd: HWND, id: usize) {
+    apply_action(hwnd, id, false);
+}
+unsafe fn apply_action(hwnd: HWND, id: usize, dragging: bool) {
     let mut s = STATE.get();
     let before = s.frame;
     let f = &mut s.frame;
@@ -236,15 +246,22 @@ unsafe fn action(hwnd: HWND, id: usize) {
     if f.grid == 4 && before.grid != 4 {
         s.previous_grid = before.grid;
     }
-    if before.style != f.style || before.grid != f.grid || id == 103 {
-        f.style.save(f.grid, s.tray_off);
-    }
+    let changed = before.style != f.style || before.grid != f.grid || id == 103;
     let (w, h) = size();
     f.bounds(w, h);
     STATE.set(s);
-    panel::refresh();
+    if changed {
+        STYLE_PENDING.set(true);
+        if !dragging {
+            flush_style();
+        }
+    }
+    panel::refresh_action(id, before);
     if before.style.opacity != s.frame.style.opacity {
         SetLayeredWindowAttributes(hwnd, KEY, s.frame.style.alpha(), LWA_COLORKEY | LWA_ALPHA);
+    }
+    if matches!(id, 80..=90 | 103) {
+        return;
     }
     if s.hidden {
         ShowWindow(hwnd, SW_HIDE);
@@ -272,7 +289,10 @@ unsafe fn tray(hwnd: HWND, op: u32) -> bool {
         ..Default::default()
     };
     let tip = wide("FrameGuide");
-    data.szTip[..tip.len()].copy_from_slice(&tip);
+    // NOTIFYICONDATAW is packed on x86. Build the text in aligned storage.
+    let mut tooltip = [0; 128];
+    tooltip[..tip.len()].copy_from_slice(&tip);
+    data.szTip = tooltip;
     Shell_NotifyIconW(op, &data) != 0
 }
 unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
@@ -298,6 +318,8 @@ unsafe extern "system" fn proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> 
         }
         TRAY if matches!(lp as u32, WM_LBUTTONUP | WM_RBUTTONUP) => menu(hwnd),
         WM_DESTROY => {
+            panel::settings::on_exit();
+            flush_style();
             tray(hwnd, NIM_DELETE);
             PostQuitMessage(0);
         }
@@ -380,17 +402,20 @@ fn main() {
         if SetLayeredWindowAttributes(hwnd, KEY, style.alpha(), LWA_COLORKEY | LWA_ALPHA) == 0 {
             startup_error("set overlay transparency");
         }
+        let mut frame = Frame {
+            ratio,
+            zoom,
+            style,
+            grid,
+            ..Default::default()
+        };
+        let hidden = panel::settings::load(&mut frame);
         let s = State {
+            hidden,
             tray_off,
             tray_failed: !tray_off && !tray(hwnd, NIM_ADD),
             taskbar_created: RegisterWindowMessageW(wide("TaskbarCreated").as_ptr()),
-            frame: Frame {
-                ratio,
-                zoom,
-                style,
-                grid,
-                ..Default::default()
-            },
+            frame,
             excluded: SetWindowDisplayAffinity(hwnd, WDA_EXCLUDEFROMCAPTURE) != 0,
             ..Default::default()
         };
@@ -400,6 +425,8 @@ fn main() {
         if PostMessageW(hwnd, OPEN_PANEL, 0, 0) == 0 {
             startup_error("open the control panel");
         }
+        #[cfg(not(test))]
+        let _drawing = panel::Session::start();
         let mut msg = MSG::default();
         loop {
             match GetMessageW(&mut msg, null_mut(), 0, 0) {

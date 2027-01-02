@@ -9,21 +9,43 @@ FrameGuide draws click-through guides over your primary Windows display. Record 
   <a href="https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide.exe"><img src="docs/download-portable.svg" width="348" alt="Download Portable EXE — Run directly without setup"></a>
 </p>
 
+On 32-bit Windows, use the x86 [installer](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide-Setup-x86.exe) or [portable EXE](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest/download/FrameGuide-x86.exe).
+
 Choose one. Both run the same app and save settings on this PC. Quit any older version first.
 
-> **Windows warning** — Both files are unsigned. Windows may show “Windows protected your PC” or block the app. Check the [release checksums](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest) and Windows Security → Protection history. If blocked, leave protections on and ask the device administrator to review it.
+> **Windows warning** — The files are unsigned. Windows may show “Windows protected your PC” or block the app. Check the [release checksums](https://github.com/Y0SK4R/FrameGuide-Windows/releases/latest) and Windows Security → Protection history. If blocked, leave protections on and ask the device administrator to review it.
 
 ## Your first shot
 
 1. Open **FrameGuide**. Try a format, guide and zoom in the walkthrough. Select **Use this frame** to save your setup, or **Skip** to go straight to the controls.
-2. Adjust the outline color, thickness and opacity. Click **Done** to minimize the panel. Use **?** to replay the walkthrough.
+2. Adjust the outline color, thickness and opacity. Click **Done** to minimize the panel.
 3. Record as usual. Keep your subject inside the outline, then crop to match it in your editor.
 
 ![A 9:16 guide around the approaching jet in a widescreen recording](docs/vertical.svg)
 
 Check a short test clip before filming. If the guides appear in your footage, hide them with **Ctrl + Alt + F** after framing. FrameGuide works offline and does not record video.
 
+## Settings
+
+Click the **sliders icon** beside FrameGuide at the top. Choose whether to remember the last ratio, zoom and position, start with guides hidden, reduce motion or keep the tray icon. You can also reset the panel size and replay the walkthrough here. Press **Esc** to go back.
+
+The bottom of Settings shows the version and architecture. Choose **x64** for a 64-bit Intel or AMD PC. Choose **x86** for 32-bit Windows. Both builds use the same settings and installation folder.
+
 ## Controls
+
+Choose an aspect ratio, guide and outline color. The panel picks up a softer shade of your outline. White, gray and black use a blue accent. Press **Tab** to focus a control, then use the **arrow keys** to switch options or adjust a slider.
+
+**Hide guides** hides the overlay while you adjust settings. **Reset frame** centers the frame and returns zoom to 100%.
+
+Drag any edge or corner to resize the window. Widen it for a two-column layout with a frame preview. FrameGuide remembers the window size separately from your guides.
+
+Drag the header to move the panel. Double-click it or use the diagonal arrows to maximize or restore the window. **Minimize** and **Done** leave the guides active. **Close** quits FrameGuide and removes the guides.
+
+Use **Tab** to reach the window buttons, then **Left** or **Right** to choose one and **Enter** to activate it.
+
+With the panel focused, use **Ctrl + Plus** or **Ctrl + Minus** to resize it and **Ctrl + 0** to restore the default size.
+
+![Wide controls with a preview of the framing guides](docs/wide-panel.png)
 
 Open the panel from the taskbar, tray or **Ctrl + Alt + M**. Choose **Shortcuts**, select an action and press your new keys. Use **Ctrl** or **Alt** with a letter, number or arrow, or use a function key other than F12. Changes save automatically.
 

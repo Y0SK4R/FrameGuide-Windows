@@ -77,17 +77,17 @@ fn remember(t: Tour, apply: bool) {
     }
 }
 pub fn controls(step: usize) -> Vec<Area> {
-    let mut v = vec![Area(SKIP, 292, 16, 70, 34)];
+    let mut v = vec![Area(SKIP, 184, 16, 54, 32)];
     for i in 0..3 {
-        v.push(Area(73 + i, 22 + 114 * i as i32, 417, 108, 44));
+        v.push(Area(73 + i, 24 + 112 * i as i32, 417, 108, 44));
     }
     if step > 1 {
-        v.push(Area(BACK, 22, 524, 88, 50));
+        v.push(Area(BACK, 20, 524, 90, 50));
     }
     v.push(if step > 1 {
-        Area(NEXT, 120, 524, 238, 50)
+        Area(NEXT, 120, 524, 240, 50)
     } else {
-        Area(NEXT, 22, 524, 336, 50)
+        Area(NEXT, 20, 524, 340, 50)
     });
     v
 }
@@ -110,6 +110,13 @@ pub unsafe fn choose(mut ui: Panel, id: usize) {
             ui.tour = Tour::default();
         }
         73..=75 => {
+            motion::animate(
+                win,
+                126,
+                old.selected[old.step - 1] as f32,
+                (id - 73) as f32,
+                220.,
+            );
             ui.tour.selected[old.step - 1] = id - 73;
             for (i, (a, b)) in old.view().into_iter().zip(ui.tour.view()).enumerate() {
                 motion::animate(win, 120 + i, a as f32, b as f32, 320.);
@@ -119,7 +126,7 @@ pub unsafe fn choose(mut ui: Panel, id: usize) {
     }
     if ui.tour.step != old.step {
         motion::stop(win);
-        motion::animate(win, 124, if id == BACK { -14. } else { 14. }, 0., 300.);
+        motion::animate(win, 124, if id == BACK { -8. } else { 8. }, 0., 220.);
         ui.focus = 0;
         ui.hover = 0;
     }
@@ -137,6 +144,7 @@ unsafe fn landscape(c: &Canvas, t: Tour) {
     let clip = CreateRoundRectRgn(pts[0].x, pts[0].y, pts[1].x, pts[1].y, radius, radius);
     let saved = SaveDC(dc);
     SelectClipRgn(dc, clip);
+    c.3.clip_region(clip);
     DeleteObject(clip);
     let fill = |x, y, w, h, r, color| c.block(Area(0, x, y, w, h), r, color);
     for y in 74..275 {
@@ -150,6 +158,9 @@ unsafe fn landscape(c: &Canvas, t: Tour) {
     fill(174, 142, 32, 32, 16, 0xcdf2ff);
     let poly = |points: &[(i32, i32)], color| {
         let verts: Vec<_> = points.iter().map(|&(x, y)| POINT { x, y }).collect();
+        if c.3.polygon(dc, &verts, color) {
+            return;
+        }
         SetDCBrushColor(dc, color);
         Polygon(dc, verts.as_ptr(), verts.len() as _);
     };
@@ -238,6 +249,7 @@ unsafe fn landscape(c: &Canvas, t: Tour) {
     for b in [y, y + h - 2] {
         fill(x, b, w, 2, 0, 0xffffff);
     }
+    c.3.reset();
     RestoreDC(dc, saved);
 }
 pub unsafe fn render(c: &Canvas, ui: Panel) {
@@ -246,31 +258,35 @@ pub unsafe fn render(c: &Canvas, ui: Panel) {
     let text = |y, h, txt: &str, px, weight, color| {
         c.text(Area(0, 12, y, 356, h), txt, px, weight, color, DT_CENTER)
     };
-    DrawIconEx(
-        c.0,
-        20,
-        17,
-        LoadIconW(GetModuleHandleW(null()), APP_ICON),
-        34,
-        34,
-        0,
-        null_mut(),
-        DI_NORMAL,
-    );
+    c.logo(20, 17, 34);
     c.text(
-        Area(0, 62, 17, 180, 34),
+        Area(0, 62, 17, 120, 34),
         "FrameGuide",
         18,
         650,
         TEXT,
         DT_LEFT,
     );
-    landscape(c, t);
-    let shift = motion::value(124, 0.).round() as i32;
+    c.origin(false, 0, 0);
+    let center = c.1.extra() / 2;
+    let (_, top) = c.1.offset(false, 0);
+    SetWindowOrgEx(c.0, -center, -top, null_mut());
+    if c.visible(Area(0, 12, 68, 356, 214)) {
+        landscape(c, t);
+    }
+
+    c.block(Area(0, 20, 61, 340, 3), 2, RULE);
+    c.block(Area(0, 20, 61, (340) * t.step as i32 / 3, 3), 2, TINT);
+    let (left, top) = c.1.offset(true, 240);
+    SetWindowOrgEx(c.0, -left - center, -top, null_mut());
+    c.glass(Area(0, 20, 413, 340, 52), 16, TILE);
+    let selected = motion::value(126, t.selected[i] as f32);
+    c.pill(24. + 112. * selected, 417, 108., 44, 12, TINT);
+    c.page_shift();
     text(
-        291 + shift,
+        291,
         38,
-        ["Choose your frame", "Line up the shot", "Keep the HUD out"][i],
+        ["Choose a format", "Line up the shot", "Leave the HUD out"][i],
         26,
         650,
         TEXT,
@@ -290,48 +306,34 @@ pub unsafe fn render(c: &Canvas, ui: Panel) {
         ],
     ];
     for j in 0..2 {
-        text(337 + shift + j * 22, 23, copy[i][j as usize], 15, 400, SOFT);
+        text(337 + j * 22, 23, copy[i][j as usize], 15, 400, SOFT);
     }
-    for k in 0..3 {
-        c.block(
-            Area(
-                0,
-                164 + k * 18 + if k > i as i32 { 9 } else { 0 },
-                492,
-                if k == i as i32 { 16 } else { 7 },
-                7,
-            ),
-            4,
-            if k == i as i32 { TINT } else { 0x615550 },
-        );
-    }
-    for area in controls(t.step) {
-        let Area(id, x, y, w, h) = area;
-        let chosen = id == 73 + t.selected[i] || id == NEXT;
-        if ui.focus == id {
-            c.block(Area(0, x - 3, y - 3, w + 6, h + 6), 15, TINT);
-            c.block(Area(0, x - 1, y - 1, w + 2, h + 2), 13, BG);
+    SetViewportOrgEx(c.0, 0, 0, null_mut());
+    text(482, 24, &format!("Step {} of 3", t.step), 13, 500, SOFT);
+    for area in c.1.controls() {
+        let id = area.0;
+        c.origin(id != SKIP, 240, 0);
+        if !c.visible(area) {
+            continue;
         }
-        let color = if chosen {
-            BLUE
-        } else if id == SKIP {
-            BG
-        } else {
-            TILE
+        let chosen = id == 73 + t.selected[i] || id == NEXT;
+        let active = ui.pressed == id;
+        let radius = match id {
+            BACK | NEXT => 25,
+            SKIP => 16,
+            _ => 12,
         };
-        c.block(
-            area,
-            13,
-            if ui.pressed == id {
-                0x944d12
-            } else {
-                motion::mix(
-                    color,
-                    0xffffff,
-                    motion::value(id, if ui.hover == id { 1. } else { 0. }) * 0.11,
-                )
-            },
-        );
+        if ui.focus == id {
+            c.focus_ring(area, radius, TINT);
+        }
+        let heat = motion::value(id, if ui.hover == id { 1. } else { 0. });
+        let base = if chosen { TINT } else { TILE };
+        let tile = motion::mix(base, TEXT, if active { 0.19 } else { heat * 0.10 });
+        if !(73..=75).contains(&id) {
+            c.pressed_glass(area, active, radius, tile);
+        } else if ui.focus == id || active || (heat > 0. && !chosen) {
+            c.block(area, radius, tile);
+        }
         let label = match id {
             SKIP => "Skip",
             BACK => "Back",
@@ -344,7 +346,14 @@ pub unsafe fn render(c: &Canvas, ui: Panel) {
             label,
             if id == NEXT { 16 } else { 14 },
             600,
-            if id == SKIP { SOFT } else { TEXT },
+            if id == NEXT || ((73..=75).contains(&id) && ((id - 73) as f32 - selected).abs() < 0.45)
+            {
+                INK
+            } else if id == SKIP {
+                SOFT
+            } else {
+                TEXT
+            },
             DT_CENTER,
         );
     }
